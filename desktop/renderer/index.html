@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' art: data: https:; media-src https: blob:; style-src 'self' 'unsafe-inline'; font-src 'self'; script-src 'self'; connect-src 'self' art:">
+  <title>Armonia</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand"><div class="brand-mark" data-mark></div>Armonia</div>
+      <div class="navbtns">
+        <button class="round" data-nav="back" title="Indietro (Alt+←)" aria-label="Indietro"></button>
+        <button class="round" data-nav="forward" title="Avanti (Alt+→)" aria-label="Avanti"></button>
+      </div>
+      <button class="round home" data-nav="home" title="Home" aria-label="Home"></button>
+      <label class="searchbox"><span data-icon="search"></span>
+        <input type="text" placeholder="Cosa vuoi ascoltare?" spellcheck="false" aria-label="Cerca brani, artisti, album e podcast">
+      </label>
+      <div class="top-spacer"></div>
+      <div class="top-actions">
+        <button class="update-pill" hidden>Riavvia per aggiornare</button>
+        <button class="round" data-settings title="Impostazioni (Ctrl+,)" aria-label="Impostazioni"></button>
+      </div>
+    </header>
+
+    <aside class="side panel">
+      <div class="side-head">
+        <button class="side-title" data-compact title="Riduci o espandi la libreria"><span data-icon="library"></span><span>La tua libreria</span></button>
+        <button class="icon-btn" data-new-playlist title="Crea playlist (Ctrl+N)" aria-label="Crea playlist"></button>
+      </div>
+      <div class="chips"></div>
+      <div class="side-list"></div>
+    </aside>
+
+    <main class="main panel"><div class="scroller"></div></main>
+
+    <aside class="queue-panel panel"></aside>
+
+    <footer class="player">
+      <div class="now"></div>
+      <div class="center">
+        <div class="controls">
+          <button class="ctrl" data-p="shuffle" aria-label="Riproduzione casuale"></button>
+          <button class="ctrl" data-p="prev" title="Precedente (Ctrl+←)" aria-label="Precedente"></button>
+          <button class="ctrl main" data-p="toggle" aria-label="Riproduci o metti in pausa"></button>
+          <button class="ctrl" data-p="next" title="Successivo (Ctrl+→)" aria-label="Successivo"></button>
+          <button class="ctrl" data-p="repeat" aria-label="Ripeti"></button>
+        </div>
+        <div class="progress"><span>0:00</span><div class="bar" role="slider" aria-label="Avanzamento"><div class="track"><div class="fill"></div></div><div class="knob"></div></div><span>0:00</span></div>
+      </div>
+      <div class="right">
+        <span class="quality"></span>
+        <button class="ctrl queue-btn" data-queue title="Coda" aria-label="Coda"></button>
+        <div class="vol">
+          <button class="ctrl" data-mute title="Disattiva audio" aria-label="Disattiva audio"></button>
+          <div class="bar" role="slider" aria-label="Volume"><div class="track"><div class="fill"></div></div><div class="knob"></div></div>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <script src="ui.js"></script>
+  <script src="store.js"></script>
+  <script src="player.js"></script>
+  <script src="views.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

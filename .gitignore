@@ -4,3 +4,5 @@ Armonia/Info.plist
 Payload/
 *.ipa
 .DS_Store
+desktop/node_modules/
+desktop/dist/

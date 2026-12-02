@@ -1,0 +1,64 @@
+{
+  "name": "armonia-desktop",
+  "productName": "Armonia",
+  "version": "1.0.0",
+  "description": "Armonia per Windows: musica da YouTube Music",
+  "author": "Fambokki",
+  "license": "UNLICENSED",
+  "private": true,
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win nsis --x64 --publish never"
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11"
+  },
+  "devDependencies": {
+    "electron": "^45.6.0",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "it.personale.armonia",
+    "productName": "Armonia",
+    "copyright": "Uso personale",
+    "directories": {
+      "output": "dist",
+      "buildResources": "installer"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "lib/**",
+      "renderer/**",
+      "assets/**",
+      "package.json"
+    ],
+    "win": {
+      "target": [{ "target": "nsis", "arch": ["x64"] }],
+      "icon": "installer/icon.ico",
+      "artifactName": "Armonia-Setup-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": "always",
+      "createStartMenuShortcut": true,
+      "shortcutName": "Armonia",
+      "runAfterFinish": true,
+      "installerIcon": "installer/icon.ico",
+      "uninstallerIcon": "installer/icon.ico",
+      "uninstallDisplayName": "Armonia",
+      "deleteAppDataOnUninstall": false,
+      "language": "1040",
+      "installerLanguages": ["it_IT"]
+    },
+    "publish": [
+      {
+        "provider": "generic",
+        "url": "https://github.com/Fambokki/armonia/releases/download/desktop-latest"
+      }
+    ]
+  }
+}

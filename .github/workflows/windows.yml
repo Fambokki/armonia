@@ -1,0 +1,56 @@
+name: Compila Armonia per Windows
+
+on:
+  push:
+    branches: [main]
+    paths: ['desktop/**', '.github/workflows/windows.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Numero di versione (1.0.N, cresce a ogni compilazione)
+        shell: bash
+        run: npm version "1.0.${{ github.run_number }}" --no-git-tag-version --allow-same-version
+
+      - name: Installa le dipendenze
+        run: npm install --no-audit --no-fund
+
+      - name: Crea l'installer
+        run: npx electron-builder --win nsis --x64 --publish never
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+
+      - name: Pubblica la release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          V="1.0.${{ github.run_number }}"
+          SETUP="dist/Armonia-Setup-$V.exe"
+          ls -la dist
+          test -f "$SETUP"
+          # Release con il numero di versione: per scaricare l'installer.
+          gh release create "desktop-v$V" "$SETUP" --repo "$GITHUB_REPOSITORY" \
+            --title "Armonia per Windows $V" \
+            --notes "Scarica **Armonia-Setup-$V.exe** e aprilo. Se Windows mostra \"PC protetto da Windows\", premi *Ulteriori informazioni* → *Esegui comunque*. Le versioni successive si aggiornano da sole."
+          # Release fissa "desktop-latest": da qui l'app controlla gli aggiornamenti.
+          gh release view desktop-latest --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || \
+            gh release create desktop-latest --repo "$GITHUB_REPOSITORY" --prerelease \
+              --title "Armonia per Windows (aggiornamenti automatici)" \
+              --notes "Usata dall'app per aggiornarsi da sola. Per installare scegli la release desktop-v più recente."
+          gh release upload desktop-latest "$SETUP" "$SETUP.blockmap" dist/latest.yml --repo "$GITHUB_REPOSITORY" --clobber
