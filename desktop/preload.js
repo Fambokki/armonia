@@ -10,4 +10,6 @@ contextBridge.exposeInMainWorld('armonia', {
   checkUpdates: () => ipcRenderer.invoke('update-check'),
   installUpdate: () => ipcRenderer.invoke('update-install'),
   appInfo: () => ipcRenderer.invoke('app-info'),
+  openExportify: () => ipcRenderer.invoke('exportify-open'),
+  onExportify: (cb) => ipcRenderer.on('exportify', (_e, r) => cb(r)),
 });

@@ -165,7 +165,7 @@
       rows.push(item('#/playlist/' + p.id, A.coverHTML(th, '', 96), p.name, `Playlist • ${p.tracks.length} ${p.tracks.length === 1 ? 'brano' : 'brani'}`));
     }
     if (sideFilter === 'mine' && !S.data.playlists.length) {
-      rows.push('<div class="empty" style="padding:30px 12px"><div>Non hai ancora creato playlist.</div><button class="btn-white" data-new style="height:40px;padding:0 20px">Crea playlist</button></div>');
+      rows.push('<div class="empty" style="padding:30px 12px"><div>Non hai ancora creato playlist.</div><button class="btn-white" data-new style="height:40px;padding:0 20px">Crea playlist</button><button class="btn-outline" data-import style="margin-top:12px">Importa da Spotify</button></div>');
     }
     list.innerHTML = rows.join('');
     $('.side .chips').innerHTML = `<button class="chip${sideFilter === 'mine' ? ' on' : ''}" data-f="mine">Le mie playlist</button>`;
@@ -176,7 +176,10 @@
     sideFilter = sideFilter === b.dataset.f ? 'all' : b.dataset.f;
     renderSide();
   });
-  $('.side-list').addEventListener('click', (e) => { if (e.target.closest('[data-new]')) A.newPlaylist(); });
+  $('.side-list').addEventListener('click', (e) => {
+    if (e.target.closest('[data-new]')) A.newPlaylist();
+    if (e.target.closest('[data-import]')) A.openSpotifyImport();
+  });
   $('.side-list').addEventListener('contextmenu', (e) => {
     const el = e.target.closest('.lib-item');
     if (!el) return;
@@ -191,7 +194,13 @@
     if (p) items.push('sep', { label: 'Rinomina', icon: 'edit', action: () => A.renamePlaylistAsk(p) }, { label: 'Elimina', icon: 'trash', action: () => A.deletePlaylistAsk(p) });
     A.menu(items, e.clientX, e.clientY);
   });
-  $('[data-new-playlist]').onclick = () => A.newPlaylist();
+  $('[data-new-playlist]').onclick = (e) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    A.menu([
+      { label: 'Crea playlist', icon: 'plus', action: () => A.newPlaylist() },
+      { label: 'Importa da Spotify', icon: 'addQueue', action: () => A.openSpotifyImport() },
+    ], r.left, r.bottom + 6);
+  };
   $('[data-compact]').onclick = () => {
     S.setting('sideCompact', !S.settings.sideCompact);
     app.classList.toggle('compact-side', S.settings.sideCompact);
@@ -330,6 +339,7 @@
     else if (ctrl && e.key === 's') { e.preventDefault(); P.toggleShuffle(); }
     else if (ctrl && e.key === 'r') { e.preventDefault(); P.cycleRepeat(); }
     else if (ctrl && e.key === 'n') { e.preventDefault(); A.newPlaylist(); }
+    else if (ctrl && e.key === 'i') { e.preventDefault(); A.openSpotifyImport(); }
     else if (ctrl && e.key === ',') { e.preventDefault(); A.openSettings(); }
   });
 

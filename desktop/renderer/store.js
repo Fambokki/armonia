@@ -48,6 +48,16 @@
       changed('liked');
     },
 
+    /** Aggiunge molti brani ai preferiti in una volta (import), mantenendo l'ordine. Restituisce quanti erano nuovi. */
+    likeMany(tracks) {
+      const have = new Set(data.liked.map((x) => x.id));
+      const fresh = [];
+      for (const t of tracks) if (t && !have.has(t.id)) { have.add(t.id); fresh.push({ ...slim(t), added: Date.now() }); }
+      data.liked.unshift(...fresh);
+      if (fresh.length) changed('liked');
+      return fresh.length;
+    },
+
     // Ascoltati di recente
     addRecent(t) {
       data.recents = [slim(t), ...data.recents.filter((x) => x.id !== t.id)].slice(0, 100);

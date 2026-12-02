@@ -628,7 +628,10 @@
       const msg = isLiked ? ['I brani che ti piacciono compariranno qui', 'Salvali toccando il cuore accanto a un brano.']
         : isRecents ? ['Non hai ancora ascoltato niente', 'I brani che ascolti compariranno qui.']
         : ['Questa playlist è vuota', 'Cerca dei brani e aggiungili con il clic destro → Aggiungi a playlist.'];
-      pad.appendChild(A.h(`<div class="empty" style="padding-top:30px"><h2>${msg[0]}</h2><div>${msg[1]}</div><button class="btn-white" data-go="#/search">Cerca brani</button></div>`));
+      const empty = A.h(`<div class="empty" style="padding-top:30px"><h2>${msg[0]}</h2><div>${msg[1]}</div><div style="display:flex;gap:12px;justify-content:center"><button class="btn-white" data-go="#/search">Cerca brani</button>${isRecents ? '' : '<button class="btn-outline" data-import style="height:48px;margin-top:18px">Importa da Spotify</button>'}</div></div>`);
+      const imp = empty.querySelector('[data-import]');
+      if (imp) imp.onclick = () => A.openSpotifyImport();
+      pad.appendChild(empty);
       return;
     }
     pad.appendChild(trackTable(tracks.slice(), {

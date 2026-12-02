@@ -2,6 +2,7 @@
 const { app, BrowserWindow, ipcMain, session, protocol, net, nativeImage, shell, Menu } = require('electron');
 const path = require('path');
 const yt = require('./lib/innertube');
+const spotify = require('./lib/spotify');
 
 // Le copertine passano da "art://": cache del browser e niente blocchi CORS (servono per i colori degli sfondi).
 protocol.registerSchemesAsPrivileged([
@@ -87,7 +88,10 @@ const YT = {
   suggestions: (q) => yt.suggestions(q),
   radio: (id) => yt.radio(id),
   stream: (id, quality) => yt.stream(id, quality),
+  spotifyLink: (link) => spotify.fetchLink(link),
 };
+
+ipcMain.handle('exportify-open', () => { spotify.openExportify(win, (r) => send('exportify', r)); });
 
 ipcMain.handle('yt', async (_e, method, ...args) => {
   const fn = YT[method];

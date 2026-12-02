@@ -467,3 +467,33 @@ svg { display: block; fill: currentColor; }
 .picks .qitem .x svg { width: 16px; height: 16px; }
 .lib-item .cover.liked-tile, .lib-item .cover.recent-tile { border-radius: 4px; }
 .queue-btn.on { color: var(--pink); }
+
+/* Importa da Spotify */
+.modal.import { width: min(640px, 94vw); max-height: 88vh; display: flex; flex-direction: column; }
+.modal .d { color: var(--muted); font-size: 13.5px; line-height: 1.45; }
+.imp-head { display: flex; gap: 16px; align-items: center; margin-bottom: 18px; }
+.imp-head h2 { margin: 0 0 4px; }
+.imp-logo { width: 52px; height: 52px; border-radius: 12px; flex: none; display: grid; place-items: center; background: var(--brand); }
+.imp-logo svg { width: 26px; height: 26px; }
+.imp-opt { background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.06); border-radius: 10px; padding: 16px; margin-bottom: 10px; transition: border-color .15s, background .15s; }
+.imp-opt.main { background: rgba(255,59,107,.09); border-color: rgba(255,59,107,.28); }
+.imp-opt.drop.over { border-color: var(--pink); border-style: dashed; background: rgba(255,59,107,.08); }
+.imp-opt .btn-white { height: 40px; padding: 0 22px; margin-top: 12px; font-size: 14px; }
+.imp-opt > .btn-outline { margin-top: 12px; }
+.imp-t { font-weight: 700; margin-bottom: 6px; display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+.imp-t .tag { font-weight: 600; font-size: 12px; color: var(--muted); }
+.imp-opt.main .imp-t .tag { color: #ff8aa6; }
+.imp-row { display: flex; gap: 10px; margin-top: 12px; }
+.imp-row input { flex: 1; min-width: 0; height: 36px; border-radius: 4px; border: 1px solid transparent; background: #3a3a40; padding: 0 12px; outline: none; }
+.imp-row input:focus { border-color: #888; }
+.imp-err { color: #ffb36b; font-size: 13.5px; margin: 6px 0 4px; }
+.imp-bar { height: 6px; border-radius: 3px; background: rgba(255,255,255,.12); overflow: hidden; }
+.imp-bar div { height: 100%; width: 0; background: var(--brand); transition: width .2s; }
+.imp-count { margin-top: 8px; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.imp-list { overflow-y: auto; min-height: 120px; max-height: 46vh; margin: 0 -8px; padding: 0 8px; }
+.imp-list .qitem { cursor: default; }
+.imp-list .qitem .n .a { display: inline; }
+.imp-miss { padding: 6px 8px; }
+.imp-miss .n { font-size: 14px; }
+.imp-miss .a { font-size: 12.5px; color: var(--muted); }
+.modal button:disabled { opacity: .4; pointer-events: none; }
