@@ -86,7 +86,7 @@
     } catch (e) { A.toast(errText(e), true); }
   }
 
-  const errText = (e) => String((e && e.message) || e).replace(/^Error invoking remote method 'yt': (Error: )?/, '');
+  const errText = A.errText;
 
   // MARK: - Menu dei brani e delle raccolte
 
@@ -198,7 +198,7 @@
       if (end <= shown) return;
       body.insertAdjacentHTML('beforeend', tracks.slice(shown, end).map((t, j) => rowHTML(t, shown + j)).join(''));
       shown = end;
-      A.refreshPlaying();
+      markRows(body);
     };
     render(limit || 200);
     if (limit && tracks.length > limit) {
@@ -283,10 +283,28 @@
   };
 
   /** Segna ovunque il brano in riproduzione (righe, schede, coda, pulsanti play delle pagine). */
+  // Segna il brano in riproduzione tra righe appena create.
+  const markRows = (root) => {
+    const cur = P.current;
+    if (!cur) return;
+    root.querySelectorAll(`[data-id="${CSS.escape(cur.id)}"]`).forEach((el) => {
+      el.classList.add('current');
+      el.classList.toggle('playing', P.playing);
+      const b = el.querySelector('.c-num button');
+      if (b && P.playing) { b.dataset.icon = 'pause'; b.innerHTML = I('pause'); }
+    });
+  };
+  A.markRows = markRows;
+
+  // Aggiorna solo gli elementi del brano precedente e di quello attuale, non tutte le righe della pagina.
+  let markedId = null;
   A.refreshPlaying = () => {
     const cur = P.current;
     const id = cur ? cur.id : null;
-    document.querySelectorAll('[data-id]').forEach((el) => {
+    const ids = new Set([markedId, id].filter(Boolean));
+    markedId = id;
+    const sel = [...ids].map((x) => `[data-id="${CSS.escape(x)}"]`).join(',');
+    if (sel) document.querySelectorAll(sel).forEach((el) => {
       const on = el.dataset.id === id;
       el.classList.toggle('current', on);
       el.classList.toggle('playing', on && P.playing);

@@ -152,7 +152,7 @@
             const r = await A.api('spotifyLink', l);
             if (isOpen()) start(r.name, r.songs, r.partial);
           } catch (e) {
-            if (isOpen()) choose(String(e.message || e).replace(/^Error invoking remote method 'yt': (Error: )?/, ''));
+            if (isOpen()) choose(A.errText(e));
           }
         };
         m.querySelector('[data-go-link]').onclick = goLink;

@@ -4,18 +4,9 @@ const { BrowserWindow, session } = require('electron');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const { firstValue } = require('./parse');
 
 const CHROME_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36';
-
-const firstValue = (obj, key) => {
-  if (!obj || typeof obj !== 'object') return undefined;
-  if (Object.prototype.hasOwnProperty.call(obj, key)) return obj[key];
-  for (const v of Object.values(obj)) {
-    const r = firstValue(v, key);
-    if (r !== undefined) return r;
-  }
-  return undefined;
-};
 
 /** Titolo e brani di una playlist o album pubblico (Spotify ne mostra circa 100 senza accesso). */
 async function fetchLink(link) {

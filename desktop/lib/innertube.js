@@ -25,6 +25,7 @@ let playerClients = [
 let configLoaded = null;
 let visitorData = null;
 const streamCache = new Map();   // chiave → { info, date }
+const inflight = new Map();      // chiave → richiesta in corso (play e precaricamento non la ripetono)
 const unplayable = new Map();    // videoId → { reason, date }
 
 /** User-Agent da usare per scaricare l'audio, in base al client indicato nell'URL (parametro "c"). */
@@ -164,15 +165,21 @@ const kbps = (f) => Math.round(((f.averageBitrate || f.bitrate || 0) / 1000));
  * quality: 'high' = Opus (il migliore di YouTube, Chromium lo riproduce direttamente),
  *          'normal' = AAC 128, 'low' = il più leggero.
  */
-async function stream(videoId, quality = 'high') {
+function stream(videoId, quality = 'high') {
   const key = videoId + '-' + quality;
   const c = streamCache.get(key);
-  if (c && Date.now() - c.date < 3600e3) return c.info;
+  if (c && Date.now() - c.date < 3600e3) return Promise.resolve(c.info);
+  if (!inflight.has(key)) inflight.set(key, resolveStream(videoId, key, quality).finally(() => inflight.delete(key)));
+  return inflight.get(key);
+}
+
+async function resolveStream(videoId, key, quality) {
   const bad = unplayable.get(videoId);
   if (bad && Date.now() - bad.date < 15 * 60e3) throw new Error('Brano non riproducibile: ' + bad.reason);
   await loadConfig();
 
   const reasons = [];
+  let offline = true; // se tutti i tentativi falliscono per la rete, il brano non va segnato come bloccato
   for (const cl of playerClients) {
     const client = { clientName: cl.name, clientVersion: cl.version, hl: 'it', gl: 'IT', ...cl.extra };
     if (visitorData) client.visitorData = visitorData;
@@ -182,6 +189,7 @@ async function stream(videoId, quality = 'high') {
         { context: { client }, videoId, contentCheckOk: true, racyCheckOk: true },
         { 'User-Agent': cl.userAgent, 'X-YouTube-Client-Name': cl.nameId, 'X-YouTube-Client-Version': cl.version, Origin: 'https://www.youtube.com' });
     } catch (e) { reasons.push(`${cl.name}: ${e.message}`); continue; }
+    offline = false;
 
     const ps = json.playabilityStatus || {};
     if (ps.status !== 'OK') { reasons.push(`${cl.name}: ${ps.reason || ps.status || '?'}`); continue; }
@@ -208,12 +216,14 @@ async function stream(videoId, quality = 'high') {
           duration: f.approxDurationMs ? Number(f.approxDurationMs) / 1000 : null,
         };
         streamCache.set(key, { info, date: Date.now() });
+        if (streamCache.size > 300) streamCache.delete(streamCache.keys().next().value);
         return info;
       }
       codes.push(code < 0 ? 'rete' : code);
     }
     reasons.push(`${cl.name}: audio rifiutato (${codes.join(',')})`);
   }
+  if (offline) throw new Error('Nessuna connessione a YouTube Music. Controlla la connessione a internet e riprova.');
   const reason = reasons.join(' · ') || 'nessun client disponibile';
   unplayable.set(videoId, { reason, date: Date.now() });
   throw new Error('Brano non riproducibile: ' + reason);

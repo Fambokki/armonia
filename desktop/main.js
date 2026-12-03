@@ -4,7 +4,8 @@ const path = require('path');
 const yt = require('./lib/innertube');
 const spotify = require('./lib/spotify');
 
-// Le copertine passano da "art://": cache del browser e niente blocchi CORS (servono per i colori degli sfondi).
+// "art://" serve solo a leggere i colori delle copertine per gli sfondi (senza blocchi CORS).
+// Le copertine mostrate a schermo arrivano direttamente da Google, con la cache normale del browser.
 protocol.registerSchemesAsPrivileged([
   { scheme: 'art', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true } },
 ]);
@@ -59,10 +60,9 @@ function createWindow() {
   updateThumbar();
 }
 
-// Pulsanti nella miniatura della barra delle applicazioni (Windows).
-function thumbIcon(name) {
-  return nativeImage.createFromPath(path.join(__dirname, 'assets', 'thumbar', name + '.png'));
-}
+// Pulsanti nella miniatura della barra delle applicazioni (Windows). Le icone si caricano una volta sola.
+const thumbIcons = {};
+const thumbIcon = (name) => (thumbIcons[name] ||= nativeImage.createFromPath(path.join(__dirname, 'assets', 'thumbar', name + '.png')));
 
 function updateThumbar() {
   if (!win || process.platform !== 'win32') return;
@@ -80,15 +80,8 @@ function send(channel, ...args) {
 // MARK: - Ponte con l'interfaccia (solo queste funzioni sono raggiungibili)
 
 const YT = {
-  home: (params) => yt.home(params),
-  more: (cont) => yt.more(cont),
-  browse: (target) => yt.browse(target),
-  searchAll: (q) => yt.searchAll(q),
-  searchSongs: (q) => yt.searchSongs(q),
-  suggestions: (q) => yt.suggestions(q),
-  radio: (id) => yt.radio(id),
-  stream: (id, quality) => yt.stream(id, quality),
-  spotifyLink: (link) => spotify.fetchLink(link),
+  ...Object.fromEntries(['home', 'more', 'browse', 'searchAll', 'searchSongs', 'suggestions', 'radio', 'stream'].map((k) => [k, yt[k]])),
+  spotifyLink: spotify.fetchLink,
 };
 
 ipcMain.handle('exportify-open', () => { spotify.openExportify(win, (r) => send('exportify', r)); });
@@ -99,13 +92,14 @@ ipcMain.handle('yt', async (_e, method, ...args) => {
   return fn(...args);
 });
 
+// Arriva ogni pochi secondi durante l'ascolto: si tocca la finestra solo quando qualcosa cambia davvero.
+let lastTitle = '';
 ipcMain.on('player-state', (_e, state) => {
-  playing = !!state.playing;
-  updateThumbar();
-  if (win) {
-    win.setTitle(state.title ? `${state.title} · ${state.artist || ''} — Armonia` : 'Armonia');
-    win.setProgressBar(state.playing && state.progress >= 0 ? state.progress : -1, { mode: 'none' });
-  }
+  if (!win) return;
+  if (playing !== !!state.playing) { playing = !!state.playing; updateThumbar(); }
+  const title = state.title ? `${state.title} · ${state.artist || ''} — Armonia` : 'Armonia';
+  if (title !== lastTitle) { lastTitle = title; win.setTitle(title); }
+  win.setProgressBar(state.playing && state.progress >= 0 ? state.progress : -1, { mode: 'none' });
 });
 
 ipcMain.handle('app-info', () => ({ version: app.getVersion(), packaged: app.isPackaged }));
@@ -144,14 +138,9 @@ app.whenReady().then(() => {
     const target = decodeURIComponent(new URL(req.url).pathname.slice(1));
     if (!/^https:\/\//.test(target)) return new Response('', { status: 400 });
     const r = await net.fetch(target);
-    const body = await r.arrayBuffer();
-    return new Response(body, {
+    return new Response(r.body, {
       status: r.status,
-      headers: {
-        'content-type': r.headers.get('content-type') || 'image/jpeg',
-        'access-control-allow-origin': '*',
-        'cache-control': 'max-age=604800',
-      },
+      headers: { 'content-type': r.headers.get('content-type') || 'image/jpeg', 'access-control-allow-origin': '*' },
     });
   });
 

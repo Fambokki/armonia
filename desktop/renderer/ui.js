@@ -60,9 +60,13 @@ window.A = window.A || {};
     if (u.startsWith('//')) u = 'https:' + u;
     u = u.replace(/=w\d+-h\d+[^&?#]*/, `=w${size}-h${size}-l90-rj`)
          .replace(/\/(?:default|mqdefault|hqdefault|sddefault)\.jpg/, '/hqdefault.jpg');
-    if (A.testMode) return u;
-    return 'art://img/' + encodeURIComponent(u);
+    return u;
   };
+  // Solo per leggere i colori: passa dall'app, che aggiunge il permesso CORS.
+  const artForCanvas = (url) => (A.testMode ? A.art(url, 60) : 'art://img/' + encodeURIComponent(A.art(url, 60)));
+
+  /** Testo leggibile di un errore arrivato dal motore (toglie il prefisso tecnico di Electron). */
+  A.errText = (e) => String((e && e.message) || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
 
   A.coverHTML = (url, cls = '', size = 300, kind = '') => {
     const round = kind === 'artist' ? ' round-cover' : '';
@@ -110,7 +114,7 @@ window.A = window.A || {};
       } catch { resolve(null); }
     };
     img.onerror = () => resolve(null);
-    img.src = A.art(url, 60);
+    img.src = artForCanvas(url);
   });
 
   // MARK: - Avvisi

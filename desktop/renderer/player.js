@@ -219,7 +219,7 @@
       P.failures = 0;
     } catch (e) {
       if (token !== loadToken) return;
-      fail(cleanError(e));
+      fail(A.errText(e));
     }
     if (S.settings.autoRadio && S.settings.repeat === 'off' && P.index >= P.queue.length - 2) extendWithRadio(t);
   }
@@ -236,7 +236,6 @@
     else A.toast(msg, true);
   }
 
-  const cleanError = (e) => String((e && e.message) || e).replace(/^Error invoking remote method 'yt': (Error: )?/, '');
 
   // Prepara il link del brano successivo, così parte senza attese.
   function prefetch() {
@@ -327,10 +326,11 @@
     }
     if ('mediaSession' in navigator) navigator.mediaSession.playbackState = P.playing ? 'playing' : 'paused';
   }
-  let lastSent = 0;
+  let lastSent = 0, lastSaved = 0;
   function sendStateThrottled() {
     const now = Date.now();
-    if (now - lastSent > 2000) { lastSent = now; sendState(); saveSessionSoon(); }
+    if (now - lastSent > 2000) { lastSent = now; sendState(); }
+    if (now - lastSaved > 15000) { lastSaved = now; saveSessionSoon(); }
   }
 
   // MARK: - Ripresa dell'ultima sessione

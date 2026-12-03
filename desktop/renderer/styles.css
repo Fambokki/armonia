@@ -497,3 +497,7 @@ svg { display: block; fill: currentColor; }
 .imp-miss .n { font-size: 14px; }
 .imp-miss .a { font-size: 12.5px; color: var(--muted); }
 .modal button:disabled { opacity: .4; pointer-events: none; }
+
+/* Elenchi lunghi: il browser disegna solo le righe visibili */
+.tbody .trow { content-visibility: auto; contain-intrinsic-size: auto 58px; }
+.imp-list .qitem, .qp-body .qitem { content-visibility: auto; contain-intrinsic-size: auto 56px; }

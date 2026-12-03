@@ -3,6 +3,7 @@
 // Salvata nel profilo dell'app su questo PC.
 (() => {
   const KEY = 'armonia.library.v1';
+  const SESSION_KEY = 'armonia.session.v1'; // a parte: cambia spesso e non deve riscrivere tutta la libreria
   const listeners = new Set();
 
   const blank = () => ({
@@ -16,12 +17,17 @@
     data = Object.assign(blank(), JSON.parse(localStorage.getItem(KEY) || '{}'));
     data.settings = Object.assign(blank().settings, data.settings || {});
   } catch { data = blank(); }
+  try {
+    const sess = localStorage.getItem(SESSION_KEY);
+    if (sess) data.session = JSON.parse(sess);
+    else if (data.session) localStorage.setItem(SESSION_KEY, JSON.stringify(data.session)); // dalla versione precedente
+  } catch { /* sessione persa: si riparte da zero */ }
 
   let saveTimer = null;
   const save = () => {
     clearTimeout(saveTimer);
     saveTimer = setTimeout(() => {
-      try { localStorage.setItem(KEY, JSON.stringify(data)); } catch { /* spazio esaurito: si ignora */ }
+      try { localStorage.setItem(KEY, JSON.stringify({ ...data, session: undefined })); } catch { /* spazio esaurito: si ignora */ }
     }, 150);
   };
   const changed = (what) => { save(); listeners.forEach((l) => l(what)); };
@@ -97,7 +103,10 @@
     },
 
     // Ultima sessione di ascolto (coda e brano), per riprendere al riavvio.
-    saveSession(s) { data.session = s; save(); },
+    saveSession(s) {
+      data.session = s;
+      try { localStorage.setItem(SESSION_KEY, JSON.stringify(s)); } catch { /* si ignora */ }
+    },
 
     slim,
   };

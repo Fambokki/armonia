@@ -35,7 +35,14 @@
       "package.json"
     ],
     "win": {
-      "target": [{ "target": "nsis", "arch": ["x64"] }],
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
       "icon": "installer/icon.ico",
       "artifactName": "Armonia-Setup-${version}.${ext}"
     },
@@ -52,13 +59,21 @@
       "uninstallDisplayName": "Armonia",
       "deleteAppDataOnUninstall": false,
       "language": "1040",
-      "installerLanguages": ["it_IT"]
+      "installerLanguages": [
+        "it_IT"
+      ]
     },
     "publish": [
       {
         "provider": "generic",
         "url": "https://github.com/Fambokki/armonia/releases/download/desktop-latest"
       }
-    ]
+    ],
+    "compression": "maximum",
+    "electronLanguages": [
+      "it",
+      "en-US"
+    ],
+    "asar": true
   }
 }
