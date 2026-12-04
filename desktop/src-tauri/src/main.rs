@@ -1,0 +1,75 @@
+// Armonia per Windows: finestra, ponte con l'interfaccia e servizi di sistema.
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+mod exportify;
+mod legacy;
+mod media;
+mod net;
+mod proxy;
+mod updater;
+
+use tauri::{Manager, RunEvent, WebviewUrl, WebviewWindowBuilder};
+
+/// Opzioni di WebView2, uguali per tutte le finestre (devono coincidere per condividere lo stesso motore).
+/// I tasti multimediali e i controlli di Windows li gestisce Armonia (media.rs), non il browser.
+pub const BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,HardwareMediaKeyHandling --autoplay-policy=no-user-gesture-required";
+
+#[tauri::command]
+fn app_info(app: tauri::AppHandle) -> serde_json::Value {
+    serde_json::json!({ "version": app.package_info().version.to_string(), "packaged": !cfg!(debug_assertions) })
+}
+
+fn main() {
+    let proxy = proxy::start().expect("impossibile avviare il servizio audio locale");
+
+    let app = tauri::Builder::default()
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            if let Some(w) = app.get_webview_window("main") {
+                let _ = w.unminimize();
+                let _ = w.show();
+                let _ = w.set_focus();
+            }
+        }))
+        .plugin(tauri_plugin_opener::init())
+        .manage(proxy.clone())
+        .manage(updater::Updates::default())
+        .invoke_handler(tauri::generate_handler![
+            app_info,
+            net::http,
+            proxy::set_user_agents,
+            media::player_state,
+            updater::update_check,
+            updater::update_install,
+            exportify::exportify_open,
+            legacy::legacy_library,
+        ])
+        .setup(move |app| {
+            let init = format!(
+                "window.__ARMONIA__ = {{ proxy: {}, version: {} }};",
+                serde_json::to_string(&proxy.base()).unwrap(),
+                serde_json::to_string(&app.package_info().version.to_string()).unwrap()
+            );
+            let win = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
+                .title("Armonia")
+                .inner_size(1360.0, 860.0)
+                .min_inner_size(960.0, 620.0)
+                .decorations(false)
+                .shadow(true)
+                .background_color(tauri::window::Color(0, 0, 0, 255))
+                .initialization_script(&init)
+                .additional_browser_args(BROWSER_ARGS)
+                .disable_drag_drop_handler()
+                .build()?;
+            media::init(&win);
+            updater::start(app.handle().clone());
+            Ok(())
+        })
+        .build(tauri::generate_context!())
+        .expect("errore all'avvio di Armonia");
+
+    app.run(|handle, event| {
+        if let RunEvent::Exit = event {
+            updater::install_on_exit(handle);
+        }
+    });
+}

@@ -1,4 +1,5 @@
 'use strict';
+(() => {
 // Lettura delle pagine di YouTube Music (stessa logica dell'app iOS, InnertubeParsing.swift).
 // Il JSON di Innertube cambia spesso forma: si cercano i "mattoni" noti ovunque si trovino.
 
@@ -363,4 +364,5 @@ function songs(json) {
   return out;
 }
 
-module.exports = { sections, homeFeed, page, radio, songs, continuation, text, firstValue, collect };
+A.parse = { sections, homeFeed, page, radio, songs, continuation, text, firstValue, collect };
+})();

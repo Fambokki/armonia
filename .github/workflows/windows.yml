@@ -15,6 +15,7 @@ jobs:
     defaults:
       run:
         working-directory: desktop
+        shell: bash
     steps:
       - uses: actions/checkout@v4
 
@@ -22,35 +23,40 @@ jobs:
         with:
           node-version: 22
 
-      - name: Numero di versione (1.0.N, cresce a ogni compilazione)
-        shell: bash
-        run: npm version "1.0.${{ github.run_number }}" --no-git-tag-version --allow-same-version
+      - uses: dtolnay/rust-toolchain@stable
 
-      - name: Installa le dipendenze
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: desktop/src-tauri -> target
+
+      - name: Numero di versione (2.0.N, cresce a ogni compilazione)
+        run: echo "V=2.0.${{ github.run_number }}" >> "$GITHUB_ENV"
+
+      - name: Installa gli strumenti
         run: npm install --no-audit --no-fund
 
       - name: Crea l'installer
-        run: npx electron-builder --win nsis --x64 --publish never
-        env:
-          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: npx tauri build --config "{\"version\":\"$V\"}"
 
       - name: Pubblica la release
-        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -e
-          V="1.0.${{ github.run_number }}"
-          SETUP="dist/Armonia-Setup-$V.exe"
-          ls -la dist
-          test -f "$SETUP"
-          # Release con il numero di versione: per scaricare l'installer.
+          SRC="src-tauri/target/release/bundle/nsis/Armonia_${V}_x64-setup.exe"
+          ls -la src-tauri/target/release/bundle/nsis
+          SETUP="Armonia-Setup-$V.exe"
+          cp "$SRC" "$SETUP"
+          SHA=$(sha256sum "$SETUP" | cut -d' ' -f1)
+          URL="https://github.com/$GITHUB_REPOSITORY/releases/download/desktop-v$V/$SETUP"
+          printf '{"version":"%s","url":"%s","sha256":"%s"}\n' "$V" "$URL" "$SHA" > latest.json
+          cat latest.json
+          ls -la "$SETUP"
           gh release create "desktop-v$V" "$SETUP" --repo "$GITHUB_REPOSITORY" \
             --title "Armonia per Windows $V" \
-            --notes "Scarica **Armonia-Setup-$V.exe** e aprilo. Se Windows mostra \"PC protetto da Windows\", premi *Ulteriori informazioni* → *Esegui comunque*. Le versioni successive si aggiornano da sole."
-          # Release fissa "desktop-latest": da qui l'app controlla gli aggiornamenti.
+            --notes "Scarica **$SETUP** e aprilo. Se Windows mostra \"PC protetto da Windows\", premi *Ulteriori informazioni* → *Esegui comunque*. Se hai la versione precedente, viene rimossa e la tua libreria passa da sola nella nuova. Le versioni successive si aggiornano da sole."
           gh release view desktop-latest --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || \
             gh release create desktop-latest --repo "$GITHUB_REPOSITORY" --prerelease \
               --title "Armonia per Windows (aggiornamenti automatici)" \
               --notes "Usata dall'app per aggiornarsi da sola. Per installare scegli la release desktop-v più recente."
-          gh release upload desktop-latest "$SETUP" "$SETUP.blockmap" dist/latest.yml --repo "$GITHUB_REPOSITORY" --clobber
+          gh release upload desktop-latest latest.json --repo "$GITHUB_REPOSITORY" --clobber

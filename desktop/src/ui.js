@@ -53,7 +53,7 @@ window.A = window.A || {};
     return t.content.firstElementChild;
   };
 
-  /** Copertina alla dimensione giusta, servita dal canale "art://" (cache + colori). */
+  /** Copertina alla dimensione giusta (le immagini di Google accettano la misura nell'indirizzo). */
   A.art = (url, size = 300) => {
     if (!url) return '';
     let u = url;
@@ -63,7 +63,7 @@ window.A = window.A || {};
     return u;
   };
   // Solo per leggere i colori: passa dall'app, che aggiunge il permesso CORS.
-  const artForCanvas = (url) => (A.testMode ? A.art(url, 60) : 'art://img/' + encodeURIComponent(A.art(url, 60)));
+  const artForCanvas = (url) => (A.canvasUrl ? A.canvasUrl(A.art(url, 60)) : A.art(url, 60));
 
   /** Testo leggibile di un errore arrivato dal motore (toglie il prefisso tecnico di Electron). */
   A.errText = (e) => String((e && e.message) || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');

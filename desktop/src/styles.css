@@ -67,14 +67,19 @@ svg { display: block; fill: currentColor; }
 .app.with-queue { grid-template-columns: var(--side) minmax(0, 1fr) var(--queue); }
 .app.compact-side { --side: 84px; }
 
-/* Barra in alto: si trascina per spostare la finestra; a destra lascia spazio ai pulsanti di Windows. */
+/* Barra in alto: si trascina per spostare la finestra; a destra i pulsanti della finestra. */
 .topbar {
   grid-area: top;
   display: flex; align-items: center; gap: 12px;
-  padding-right: calc(100vw - env(titlebar-area-width, 100vw) + 8px);
-  -webkit-app-region: drag;
+  padding-right: 146px;
 }
-.topbar > * { -webkit-app-region: no-drag; }
+.win-controls { position: fixed; top: 0; right: 0; display: flex; z-index: 60; }
+.win-controls button {
+  width: 46px; height: 36px; display: grid; place-items: center; color: #c9c9cf;
+  background: transparent; border: 0; border-radius: 0; transition: background .1s;
+}
+.win-controls button:hover { background: rgba(255,255,255,.1); color: #fff; }
+.win-controls button.close:hover { background: #c42b1c; color: #fff; }
 .brand { display: flex; align-items: center; gap: 10px; padding: 0 10px 0 6px; font-weight: 800; font-size: 15px; letter-spacing: -.01em; }
 .brand-mark { width: 26px; height: 26px; border-radius: 7px; background: var(--brand); display: grid; place-items: center; }
 .brand-mark svg { width: 16px; height: 16px; fill: #fff; }

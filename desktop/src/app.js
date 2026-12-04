@@ -6,6 +6,12 @@
   const esc = A.esc;
   const I = A.icon;
   const $ = (s) => document.querySelector(s);
+  const WIN_ICONS = {
+    min: '<svg viewBox="0 0 10 10" width="10" height="10"><path d="M0 5h10" stroke="currentColor" stroke-width="1"/></svg>',
+    max: '<svg viewBox="0 0 10 10" width="10" height="10"><rect x=".5" y=".5" width="9" height="9" fill="none" stroke="currentColor" stroke-width="1"/></svg>',
+    restore: '<svg viewBox="0 0 10 10" width="10" height="10"><path d="M2.5 2.5V.5h7v7h-2M.5 2.5h7v7h-7z" fill="none" stroke="currentColor" stroke-width="1"/></svg>',
+    close: '<svg viewBox="0 0 10 10" width="10" height="10"><path d="M.5.5l9 9M9.5.5l-9 9" stroke="currentColor" stroke-width="1.1"/></svg>',
+  };
 
   // Icone fisse dell'interfaccia.
   const fixed = { '[data-nav=back]': 'back', '[data-nav=forward]': 'forward', '[data-nav=home]': 'home', '[data-settings]': 'settings',
@@ -343,43 +349,6 @@
     else if (ctrl && e.key === ',') { e.preventDefault(); A.openSettings(); }
   });
 
-  // MARK: - Nuova Armonia (versione 2)
-
-  let newAppShown = false;
-  const offerNewApp = () => {
-    A.modal(`<h2>È pronta la nuova Armonia</h2>
-      <div class="d" style="line-height:1.5">È più leggera e veloce: occupa molta meno memoria e l'installer pesa pochi MB.
-      Brani che ti piacciono, playlist e cronologia passano da soli nella nuova app.<br><br>
-      Premendo <b>Installa</b> si apre l'installazione: segui i passaggi fino alla fine. Questa versione verrà rimossa al suo posto.</div>
-      <div class="imp-bar" style="margin-top:18px;visibility:hidden"><div></div></div>
-      <div class="imp-err" data-err></div>
-      <div class="row-btns" style="margin-top:18px"><button class="btn-text" data-x>Più tardi</button><button class="btn-white" data-ok>Installa</button></div>`, (m, close) => {
-      m.querySelector('[data-x]').onclick = close;
-      const ok = m.querySelector('[data-ok]');
-      const bar = m.querySelector('.imp-bar');
-      window.armonia.onNewAppProgress((p) => { bar.firstChild.style.width = p + '%'; });
-      ok.onclick = async () => {
-        ok.disabled = true;
-        ok.textContent = 'Download…';
-        bar.style.visibility = 'visible';
-        const lib = JSON.stringify({
-          library: localStorage.getItem('armonia.library.v1'),
-          session: localStorage.getItem('armonia.session.v1'),
-        });
-        try { await window.armonia.installNewApp(lib); ok.textContent = 'Apertura…'; }
-        catch (e) { ok.disabled = false; ok.textContent = 'Riprova'; m.querySelector('[data-err]').textContent = A.errText(e); }
-      };
-    });
-  };
-  if (window.armonia && window.armonia.onNewApp) {
-    window.armonia.onNewApp(() => {
-      pill.hidden = false;
-      pill.textContent = 'Nuova Armonia disponibile';
-      pill.onclick = offerNewApp;
-      if (!newAppShown) { newAppShown = true; offerNewApp(); }
-    });
-  }
-
   // MARK: - Aggiornamenti
 
   const pill = $('.update-pill');
@@ -397,6 +366,59 @@
       if (label && msg) label.textContent = msg;
       if (u.state === 'ready') { pill.hidden = false; pill.textContent = 'Riavvia per aggiornare'; }
     });
+  }
+
+  // MARK: - Finestra (barra del titolo disegnata dall'app)
+
+  if (A.windowControls) {
+    const wc = A.windowControls;
+    const maxBtn = $('[data-win=max]');
+    const syncMax = async () => {
+      const on = await wc.isMaximized().catch(() => false);
+      maxBtn.innerHTML = on ? WIN_ICONS.restore : WIN_ICONS.max;
+      maxBtn.title = on ? 'Ripristina' : 'Ingrandisci';
+      app.classList.toggle('maximized', on);
+    };
+    $('[data-win=min]').innerHTML = WIN_ICONS.min;
+    $('[data-win=close]').innerHTML = WIN_ICONS.close;
+    $('[data-win=min]').onclick = () => wc.minimize();
+    maxBtn.onclick = () => wc.toggleMaximize();
+    $('[data-win=close]').onclick = () => wc.close();
+    wc.onResize(syncMax);
+    syncMax();
+  } else {
+    $('.win-controls').remove();
+  }
+
+  // Niente menu del browser (Indietro, Ricarica…) fuori dai campi di testo.
+  document.addEventListener('contextmenu', (e) => {
+    if (!e.defaultPrevented && !e.target.closest('input, textarea')) e.preventDefault();
+  });
+  // Niente ricarica o zoom del browser.
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'F5' || (e.ctrlKey && ['+', '-', '=', '0', 'p', 'u', 'g'].includes(e.key.toLowerCase())) || (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === 'r')) e.preventDefault();
+  });
+  document.addEventListener('wheel', (e) => { if (e.ctrlKey) e.preventDefault(); }, { passive: false });
+
+  // MARK: - Libreria della versione precedente (solo al primo avvio)
+
+  async function importLegacy() {
+    try {
+      if (localStorage.getItem('armonia.migrated')) return;
+      localStorage.setItem('armonia.migrated', '1');
+      if (S.data.liked.length || S.data.playlists.length || !window.armonia.legacyLibrary) return;
+      const old = await window.armonia.legacyLibrary();
+      if (!old || !old.library) return;
+      localStorage.setItem('armonia.library.v1', old.library);
+      if (old.session) localStorage.setItem('armonia.session.v1', old.session);
+      localStorage.setItem('armonia.migratedToast', '1');
+      location.reload();
+    } catch { /* si parte con una libreria vuota */ }
+  }
+  importLegacy();
+  if (localStorage.getItem('armonia.migratedToast')) {
+    localStorage.removeItem('armonia.migratedToast');
+    setTimeout(() => A.toast('Brani che ti piacciono, playlist e cronologia sono stati trasferiti dalla versione precedente'), 800);
   }
 
   // MARK: - Avvio

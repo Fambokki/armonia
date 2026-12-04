@@ -1,9 +1,11 @@
 'use strict';
+(() => {
 // Client minimale per l'API interna di YouTube Music ("Innertube"), versione desktop.
 // Stessa logica dell'app iOS (Innertube.swift). La configurazione dei client si aggiorna da
 // clients.json nel repository GitHub, senza reinstallare l'app.
 
-const P = require('./parse');
+const P = A.parse;
+const invoke = (cmd, args) => window.__TAURI__.core.invoke(cmd, args);
 
 const REMOTE_CONFIG = 'https://raw.githubusercontent.com/Fambokki/armonia/main/clients.json';
 const WEB_UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15';
@@ -35,7 +37,7 @@ function loadConfig() {
   if (!configLoaded) {
     configLoaded = (async () => {
       try {
-        const r = await fetch(REMOTE_CONFIG, { cache: 'no-store', signal: AbortSignal.timeout(6000) });
+        const r = await A.net(REMOTE_CONFIG, { timeout: 6000 });
         if (!r.ok) return;
         const obj = await r.json();
         if (obj.musicVersion) musicVersion = obj.musicVersion;
@@ -45,7 +47,10 @@ function loadConfig() {
           playerClients = list;
           for (const c of list) userAgentByClient.set(c.name, c.userAgent);
         }
-      } catch { /* si usano i valori di riserva */ }
+      } catch { /* si usano i valori di riserva */ } finally {
+        // Il servizio audio locale usa gli stessi User-Agent per scaricare i brani.
+        invoke('set_user_agents', { map: Object.fromEntries(userAgentByClient) }).catch(() => {});
+      }
     })();
   }
   return configLoaded;
@@ -72,7 +77,7 @@ async function post(url, body, headers) {
   if (visitorData) h['X-Goog-Visitor-Id'] = visitorData;
   let r;
   try {
-    r = await fetch(url, { method: 'POST', headers: h, body: JSON.stringify(body), signal: AbortSignal.timeout(20000) });
+    r = await A.net(url, { method: 'POST', headers: h, body: JSON.stringify(body), timeout: 20000 });
   } catch (e) {
     if (e && e.name === 'TimeoutError') throw new Error('YouTube Music non risponde. Riprova tra poco.');
     throw new Error('Nessuna connessione a YouTube Music. Controlla la connessione a internet e riprova.');
@@ -153,8 +158,7 @@ async function radio(videoId) {
 /** Verifica che il link risponda davvero (YouTube a volte dà il link ma poi risponde 403). */
 async function probe(url, ua) {
   try {
-    const r = await fetch(url, { headers: { Range: 'bytes=0-1', 'User-Agent': ua }, signal: AbortSignal.timeout(10000) });
-    try { await r.arrayBuffer(); } catch { /* ignora */ }
+    const r = await A.net(url, { headers: { Range: 'bytes=0-1', 'User-Agent': ua }, timeout: 10000 });
     return r.status;
   } catch { return -1; }
 }
@@ -229,4 +233,38 @@ async function resolveStream(videoId, key, quality) {
   throw new Error('Brano non riproducibile: ' + reason);
 }
 
-module.exports = { home, more, browse, searchAll, searchSongs, suggestions, radio, stream, userAgentByClient, loadConfig };
+// MARK: - Spotify (link pubblico: pagina "embed", circa 100 brani senza accesso)
+
+async function spotifyLink(link) {
+  const m = /(playlist|album)[/:]([A-Za-z0-9]{10,})/.exec(String(link || ''));
+  if (!m) throw new Error('Link non valido. Incolla il link di una playlist o di un album di Spotify.');
+  let html;
+  try {
+    const r = await A.net(`https://open.spotify.com/embed/${m[1]}/${m[2]}`, {
+      headers: { 'User-Agent': CHROME_UA, 'Accept-Language': 'it-IT,it;q=0.9' },
+    });
+    html = await r.text();
+  } catch {
+    throw new Error('Spotify non risponde. Controlla la connessione e riprova.');
+  }
+  const unreadable = new Error('Non riesco a leggere la playlist. Se è privata rendila pubblica, oppure usa "Accedi a Spotify".');
+  const s = html.indexOf('<script id="__NEXT_DATA__" type="application/json">');
+  if (s < 0) throw unreadable;
+  const start = html.indexOf('>', s) + 1;
+  let json;
+  try { json = JSON.parse(html.slice(start, html.indexOf('</script>', start))); } catch { throw unreadable; }
+  const entity = P.firstValue(json, 'entity');
+  const list = entity && entity.trackList;
+  if (!Array.isArray(list) || !list.length) throw unreadable;
+  return {
+    name: entity.name || entity.title || 'Da Spotify',
+    songs: list.filter((t) => t && t.title).map((t) => ({ title: t.title, artist: t.subtitle || '' })),
+    partial: list.length >= 100,
+  };
+}
+
+const CHROME_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36';
+
+A.yt = { home, more, browse, searchAll, searchSongs, suggestions, radio, stream, spotifyLink };
+loadConfig();
+})();

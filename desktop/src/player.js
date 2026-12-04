@@ -208,12 +208,11 @@
     P.pendingSeek = 0;
     S.addRecent(t);
     emit();
-    updateMediaSession();
     try {
       const info = await A.api('stream', t.id, S.settings.quality);
       if (token !== loadToken) return;
       P.label = info.label;
-      audio.src = info.url;
+      audio.src = A.mediaUrl ? A.mediaUrl(info.url) : info.url;
       if (seekTo > 0) audio.currentTime = seekTo;
       await audio.play();
       P.failures = 0;
@@ -286,45 +285,33 @@
 
   // MARK: - Sistema: tasti multimediali, controlli di Windows, barra delle applicazioni
 
-  function updateMediaSession() {
-    if (!('mediaSession' in navigator)) return;
-    const t = P.current;
-    if (!t) { navigator.mediaSession.metadata = null; return; }
-    let art = t.thumbnail || '';
+  const artwork = (t) => {
+    let art = (t && t.thumbnail) || '';
     if (art.startsWith('//')) art = 'https:' + art;
-    art = art.replace(/=w\d+-h\d+[^&?#]*/, '=w512-h512-l90-rj');
-    navigator.mediaSession.metadata = new MediaMetadata({
-      title: t.title, artist: t.artist || '', album: t.album || '',
-      artwork: art ? [{ src: art, sizes: '512x512' }] : [],
-    });
-  }
+    return art ? art.replace(/=w\d+-h\d+[^&?#]*/, '=w512-h512-l90-rj') : null;
+  };
 
-  if ('mediaSession' in navigator) {
-    const ms = navigator.mediaSession;
-    ms.setActionHandler('play', () => P.toggle());
-    ms.setActionHandler('pause', () => P.toggle());
-    ms.setActionHandler('previoustrack', () => P.prev());
-    ms.setActionHandler('nexttrack', () => P.next());
-    ms.setActionHandler('seekto', (d) => P.seek(d.seekTime));
-  }
-
+  // Tasti multimediali, riquadro del volume di Windows e pulsanti della miniatura (gestiti dalla parte nativa).
   if (window.armonia) {
     window.armonia.onMedia((cmd) => {
       if (cmd === 'toggle') P.toggle();
+      else if (cmd === 'play') { if (!P.playing) P.toggle(); }
+      else if (cmd === 'pause') { if (P.playing) P.toggle(); }
       else if (cmd === 'next') P.next();
       else if (cmd === 'previous') P.prev();
     });
+    if (window.armonia.onSeek) window.armonia.onSeek((sec) => P.seek(sec));
   }
 
   function sendState() {
     const t = P.current;
-    if (window.armonia) {
-      window.armonia.playerState({
-        title: t ? t.title : '', artist: t ? t.artist : '', playing: P.playing,
-        progress: P.duration ? P.time / P.duration : -1,
-      });
-    }
-    if ('mediaSession' in navigator) navigator.mediaSession.playbackState = P.playing ? 'playing' : 'paused';
+    if (!window.armonia) return;
+    window.armonia.playerState({
+      title: t ? t.title : '', artist: t ? (t.artist || '') : '', album: t && t.album ? t.album : null,
+      artwork: artwork(t), playing: P.playing,
+      progress: P.duration ? P.time / P.duration : -1,
+      position: P.time || 0, duration: P.duration || 0,
+    });
   }
   let lastSent = 0, lastSaved = 0;
   function sendStateThrottled() {
@@ -359,7 +346,6 @@
     P.context = s.context || null;
     P.pendingSeek = s.time || 0;
     emit();
-    updateMediaSession();
   };
 
   A.player = P;
