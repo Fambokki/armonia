@@ -506,3 +506,20 @@ svg { display: block; fill: currentColor; }
 /* Elenchi lunghi: il browser disegna solo le righe visibili */
 .tbody .trow { content-visibility: auto; contain-intrinsic-size: auto 58px; }
 .imp-list .qitem, .qp-body .qitem { content-visibility: auto; contain-intrinsic-size: auto 56px; }
+
+/* Ordinamento dei brani */
+.sort-btn { margin-left: auto; display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 14px; font-weight: 600; padding: 6px 4px; transition: color .15s; }
+.sort-btn:hover { color: var(--text); }
+.sort-btn svg { width: 18px; height: 18px; }
+.th-sort { color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; display: inline-flex; align-items: center; gap: 4px; padding: 0; }
+.th-sort:hover, .th-sort.on { color: var(--text); }
+.th-sort .arrow svg { width: 14px; height: 14px; transform: rotate(-90deg); }
+.th-sort .arrow.down svg { transform: rotate(90deg); }
+.menu button.checked { color: var(--pink); }
+.menu button .tick { margin-left: auto; display: grid; }
+.menu button .tick svg { width: 18px; height: 18px; }
+.tracks.reorder .trow { cursor: grab; }
+.trow.dragging { opacity: .4; }
+.trow.drop-before { box-shadow: inset 0 2px 0 var(--pink); }
+.trow.drop-after { box-shadow: inset 0 -2px 0 var(--pink); }
+.hint { color: var(--muted); font-size: 13px; margin: 14px 16px 0; }

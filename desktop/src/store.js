@@ -95,6 +95,21 @@
       changed('playlists');
       A.toast(add.length ? `Aggiunto a ${p.name}` : `Già presente in ${p.name}`);
     },
+    /** Sposta un brano nella playlist (trascinamento). */
+    moveInPlaylist(id, from, to) {
+      const p = S.playlist(id);
+      if (!p || from === to || from < 0 || from >= p.tracks.length) return;
+      const [t] = p.tracks.splice(from, 1);
+      p.tracks.splice(Math.max(0, Math.min(to, p.tracks.length)), 0, t);
+      changed('playlists');
+    },
+    /** Salva un nuovo ordine dei brani (es. "Salva come ordine della playlist"). */
+    setPlaylistOrder(id, tracks) {
+      const p = S.playlist(id);
+      if (!p) return;
+      p.tracks = tracks.map(slim);
+      changed('playlists');
+    },
     removeFromPlaylist(id, index) {
       const p = S.playlist(id);
       if (!p) return;

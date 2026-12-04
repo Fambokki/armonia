@@ -181,13 +181,27 @@
    * Doppio clic o pulsante play per ascoltare; clic destro per il menu.
    */
   function trackTable(tracks, opts = {}) {
-    const { album = true, context = null, onRemove = null, cover = true, limit = 0 } = opts;
-    const wrap = A.h(`<div class="tracks${album ? '' : ' no-album'}">
-      <div class="thead"><span style="text-align:right">#</span><span>Titolo</span><span class="c-album">Album</span><span style="display:flex;justify-content:flex-end;padding-right:38px">${I('clock')}</span></div>
+    const { album = true, context = null, onRemove = null, cover = true, limit = 0, sort = null, onSort = null, onMove = null } = opts;
+    // Intestazioni: con onSort un clic ordina per quella colonna (un secondo clic inverte).
+    const th = (key, label, extra = '') => {
+      if (!onSort) return `<span${extra}>${label}</span>`;
+      const on = sort && sort.key === key;
+      return `<span${extra}><button class="th-sort${on ? ' on' : ''}" data-sort="${key}" title="Ordina per ${key === 'duration' ? 'durata' : key === 'custom' ? 'ordine della playlist' : label.toLowerCase()}">${label}${on && key !== 'custom' ? `<i class="arrow${sort.asc ? '' : ' down'}">${I('chevron')}</i>` : ''}</button></span>`;
+    };
+    const wrap = A.h(`<div class="tracks${album ? '' : ' no-album'}${onMove ? ' reorder' : ''}">
+      <div class="thead">${th('custom', '#', ' style="text-align:right"')}${th('title', 'Titolo')}${th('album', 'Album', ' class="c-album"')}${th('duration', I('clock'), ' style="display:flex;justify-content:flex-end;padding-right:38px"')}</div>
       <div class="tbody"></div></div>`);
+    if (onSort) {
+      wrap.querySelector('.thead').addEventListener('click', (e) => {
+        const b = e.target.closest('[data-sort]');
+        if (!b) return;
+        const key = b.dataset.sort;
+        onSort(key, sort && sort.key === key && key !== 'custom' ? !sort.asc : true);
+      });
+    }
     const body = wrap.querySelector('.tbody');
     let shown = 0;
-    const rowHTML = (t, i) => `<div class="trow" data-i="${i}" data-id="${esc(t.id)}">
+    const rowHTML = (t, i) => `<div class="trow" data-i="${i}" data-id="${esc(t.id)}"${onMove ? ' draggable="true"' : ''}>
       <div class="c-num"><span class="idx">${i + 1}</span><span class="eq"><i></i><i></i><i></i></span><button title="Riproduci">${I('play')}</button></div>
       <div class="c-title">${cover ? A.coverHTML(t.thumbnail, '', 80) : ''}<div class="txt"><div class="n">${esc(t.title)}</div><div class="a">${artistLink(t)}</div></div></div>
       <div class="c-album">${albumLink(t)}</div>
@@ -241,8 +255,54 @@
       openRowMenu(tracks[+row.dataset.i], +row.dataset.i, e.clientX, e.clientY);
     });
     function openRowMenu(t, i, x, y) {
-      const extra = onRemove ? [{ label: 'Rimuovi da questa playlist', icon: 'trash', action: () => onRemove(i) }] : [];
+      const extra = onRemove ? [{ label: 'Rimuovi da questa playlist', icon: 'trash', action: () => onRemove(i, t) }] : [];
       A.trackMenu(t, x, y, extra);
+    }
+
+    // Trascinamento delle righe per cambiare l'ordine della playlist.
+    if (onMove) {
+      let from = -1;
+      const clear = () => body.querySelectorAll('.drop-before, .drop-after').forEach((r) => r.classList.remove('drop-before', 'drop-after'));
+      body.addEventListener('dragstart', (e) => {
+        const row = rowOf(e);
+        if (!row) return;
+        from = +row.dataset.i;
+        row.classList.add('dragging');
+        e.dataTransfer.effectAllowed = 'move';
+        e.dataTransfer.setData('text/plain', String(from));
+      });
+      body.addEventListener('dragover', (e) => {
+        const row = rowOf(e);
+        if (from < 0 || !row) return;
+        e.preventDefault();
+        const r = row.getBoundingClientRect();
+        const after = e.clientY > r.top + r.height / 2;
+        clear();
+        row.classList.add(after ? 'drop-after' : 'drop-before');
+        // Scorre la pagina quando si trascina vicino ai bordi.
+        const sc = wrap.closest('.scroller');
+        if (sc) {
+          const b = sc.getBoundingClientRect();
+          if (e.clientY < b.top + 60) sc.scrollTop -= 14;
+          else if (e.clientY > b.bottom - 60) sc.scrollTop += 14;
+        }
+      });
+      body.addEventListener('drop', (e) => {
+        const row = rowOf(e);
+        if (from < 0 || !row) return;
+        e.preventDefault();
+        let to = +row.dataset.i + (row.classList.contains('drop-after') ? 1 : 0);
+        if (to > from) to--;
+        const f = from;
+        from = -1;
+        clear();
+        if (to !== f) onMove(f, to);
+      });
+      body.addEventListener('dragend', () => {
+        from = -1;
+        clear();
+        body.querySelectorAll('.dragging').forEach((r) => r.classList.remove('dragging'));
+      });
     }
     return wrap;
   }
@@ -605,6 +665,8 @@
     if (!isLiked && !isRecents && !p) { view.innerHTML = '<div class="empty"><h2>Playlist non trovata</h2><div>Potrebbe essere stata eliminata.</div></div>'; return; }
     const tracks = A.localTracks(key);
     const ctx = localHash(key);
+    const sort = getSort(key, !!p);
+    const sorted = sortTracks(tracks, sort, !!p);
     const title = isLiked ? 'Brani che ti piacciono' : isRecents ? 'Ascoltati di recente' : p.name;
     const coverEl = isLiked ? `<div class="cover liked-tile">${I('heartFill')}</div>`
       : isRecents ? `<div class="cover recent-tile">${I('clock')}</div>`
@@ -622,12 +684,30 @@
     if (p) h1.onclick = () => rename(p);
 
     const acts = A.h(`<div class="actions" data-ctx="${esc(ctx)}">${tracks.length ? `<button class="play-fab big" title="Riproduci">${I('play')}</button><button class="act" data-a="shuffle" title="Riproduci in ordine casuale">${I('shuffle')}</button>` : ''}
-      ${p || isRecents ? `<button class="act" data-a="more" title="Altre opzioni">${I('more')}</button>` : ''}</div>`);
+      ${p || isRecents ? `<button class="act" data-a="more" title="Altre opzioni">${I('more')}</button>` : ''}
+      ${tracks.length > 1 ? `<button class="sort-btn" data-a="sort" title="Ordina i brani">${esc(sortLabel(sort, key))}${I('sort')}</button>` : ''}</div>`);
     acts.addEventListener('click', (e) => {
       const b = e.target.closest('button');
       if (!b) return;
       if (b.classList.contains('play-fab')) A.playLocal(key);
       else if (b.dataset.a === 'shuffle') A.playLocal(key, true);
+      else if (b.dataset.a === 'sort') {
+        const r = b.getBoundingClientRect();
+        const opts = (p ? SORTS : SORTS.filter((x) => x[0] !== 'custom')).map(([k, label]) => ({
+          label, checked: sort.key === k, action: () => setSort(key, { key: k, asc: true }),
+        }));
+        if (SORTS_REVERSIBLE.has(sort.key)) {
+          opts.push('sep', { label: sort.asc ? 'Ordine inverso (Z → A)' : 'Ordine normale (A → Z)', icon: 'sort', action: () => setSort(key, { key: sort.key, asc: !sort.asc }) });
+        }
+        if (p && sort.key !== 'custom') {
+          opts.push('sep', { label: 'Salva come ordine della playlist', icon: 'check', action: () => {
+            S.setPlaylistOrder(p.id, sorted);
+            setSort(key, { key: 'custom', asc: true });
+            A.toast('Nuovo ordine salvato');
+          } });
+        }
+        A.menu(opts, r.right - 240, r.bottom + 6);
+      }
       else if (b.dataset.a === 'more') {
         const r = b.getBoundingClientRect();
         const items = isRecents
@@ -652,11 +732,55 @@
       pad.appendChild(empty);
       return;
     }
-    pad.appendChild(trackTable(tracks.slice(), {
+    pad.appendChild(trackTable(sorted, {
       context: ctx,
-      onRemove: p ? (i) => { S.removeFromPlaylist(p.id, i); A.route(); } : null,
+      sort,
+      onSort: (k, asc) => setSort(key, { key: !p && k === 'custom' ? 'recent' : k, asc }),
+      onMove: p && sort.key === 'custom' ? (from, to) => { S.moveInPlaylist(p.id, from, to); A.route(); } : null,
+      onRemove: p ? (_i, t) => { S.removeFromPlaylist(p.id, p.tracks.findIndex((x) => x.id === t.id)); A.route(); } : null,
     }));
+    if (p && sort.key === 'custom' && tracks.length > 1) {
+      pad.appendChild(A.h('<div class="hint">Trascina i brani per cambiare l\'ordine della playlist.</div>'));
+    }
     A.refreshPlaying();
+  }
+
+  // MARK: - Ordinamento dei brani (playlist, preferiti, cronologia)
+
+  const SORTS = [['custom', 'Personalizzato'], ['recent', 'Aggiunti di recente'], ['title', 'Titolo'], ['artist', 'Artista'], ['album', 'Album'], ['duration', 'Durata']];
+  const SORTS_REVERSIBLE = new Set(['title', 'artist', 'album', 'duration']);
+  const sortKeyOf = (key) => 'armonia.sort.' + key;
+
+  function getSort(key, isPlaylist) {
+    try {
+      const s = JSON.parse(localStorage.getItem(sortKeyOf(key)));
+      if (s && SORTS.some(([k]) => k === s.key) && (isPlaylist || s.key !== 'custom')) return s;
+    } catch { /* ordinamento predefinito */ }
+    return { key: isPlaylist ? 'custom' : 'recent', asc: true };
+  }
+  function setSort(key, s) {
+    try { localStorage.setItem(sortKeyOf(key), JSON.stringify(s)); } catch { /* si ignora */ }
+    A.route();
+  }
+  const sortLabel = (s, key) => {
+    const name = (SORTS.find(([k]) => k === s.key) || [])[1] || 'Ordina';
+    return SORTS_REVERSIBLE.has(s.key) && !s.asc ? name + ' ↓' : name;
+  };
+
+  const coll = new Intl.Collator('it', { sensitivity: 'base', numeric: true });
+  function sortTracks(tracks, s, isPlaylist) {
+    const list = tracks.slice();
+    // Nelle playlist i brani nuovi sono in fondo; nei preferiti e nella cronologia in cima.
+    if (s.key === 'custom') return list;
+    if (s.key === 'recent') return isPlaylist ? list.reverse() : list;
+    const by = {
+      title: (a, b) => coll.compare(a.title || '', b.title || ''),
+      artist: (a, b) => coll.compare(a.artist || '', b.artist || '') || coll.compare(a.title || '', b.title || ''),
+      album: (a, b) => (!a.album - !b.album) || coll.compare(a.album || '', b.album || '') || coll.compare(a.title || '', b.title || ''),
+      duration: (a, b) => A.parseDur(a.duration) - A.parseDur(b.duration),
+    }[s.key];
+    list.sort(by);
+    return s.asc ? list : list.reverse();
   }
 
   async function rename(p) {

@@ -39,6 +39,8 @@ window.A = window.A || {};
     chevron: '<path d="m9 5 7 7-7 7-1.4-1.4 5.6-5.6-5.6-5.6L9 5Z"/>',
     expand: '<path d="M4 4h7v2H7.4l4.3 4.3-1.4 1.4L6 7.4V11H4V4Zm16 16h-7v-2h3.6l-4.3-4.3 1.4-1.4 4.3 4.3V13h2v7Z"/>',
     // Il simbolo di Armonia: nota con onde sonore.
+    check: '<path d="M9.5 16.2 5.3 12l-1.4 1.4 5.6 5.6 11-11-1.4-1.4z"/>',
+    sort: '<path d="M3 6h13v2H3zm0 5h9v2H3zm0 5h5v2H3zm15-8h2v9.2l2.3-2.3 1.4 1.4-4.7 4.7-4.7-4.7 1.4-1.4 2.3 2.3z"/>',
     mark: '<circle cx="9.4" cy="17.3" r="3.6"/><rect x="11.4" y="3.2" width="1.9" height="13.7" rx=".95"/><path d="M12.4 3.4c1.8.5 6.1 2 6.7 5.4.4 2.1-.7 3.9-2.2 4.9 1.2-1.9 1.1-4-.4-5.2-1.2-1-2.4-1.2-3.1-1.3Z"/><path d="M4.8 20.6a6.6 6.6 0 0 1-.4-7.2" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" opacity=".6"/>',
   };
 
@@ -142,7 +144,7 @@ window.A = window.A || {};
     m.dataset.level = level;
     for (const it of items) {
       if (it === 'sep') { m.appendChild(document.createElement('hr')); continue; }
-      const b = A.h(`<button role="menuitem">${it.icon ? A.icon(it.icon) : ''}<span>${A.esc(it.label)}</span>${it.submenu ? `<span class="arrow">${A.icon('chevron')}</span>` : ''}</button>`);
+      const b = A.h(`<button role="menuitem"${it.checked ? ' class="checked" aria-checked="true"' : ''}>${it.icon ? A.icon(it.icon) : ''}<span>${A.esc(it.label)}</span>${it.checked ? `<span class="tick">${A.icon('check')}</span>` : ''}${it.submenu ? `<span class="arrow">${A.icon('chevron')}</span>` : ''}</button>`);
       if (it.submenu) {
         const open = () => {
           document.querySelectorAll(`.menu[data-level="${level + 1}"]`).forEach((s) => s.remove());
