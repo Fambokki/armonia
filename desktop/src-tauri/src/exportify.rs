@@ -27,7 +27,7 @@ fn read_text(path: &PathBuf) -> std::io::Result<String> {
 }
 
 #[tauri::command]
-pub fn exportify_open(app: AppHandle) -> Result<(), String> {
+pub async fn exportify_open(app: AppHandle) -> Result<(), String> {
     if let Some(w) = app.get_webview_window("exportify") {
         let _ = w.unminimize();
         let _ = w.set_focus();

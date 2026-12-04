@@ -140,7 +140,7 @@
             else if (r.error) choose(r.error);
             else if (r.closed) { const b = m.querySelector('[data-exp]'); if (b) b.textContent = 'Apri Exportify'; }
           };
-          window.armonia.openExportify();
+          Promise.resolve(window.armonia.openExportify()).catch((e) => { if (isOpen()) choose('Non riesco ad aprire Exportify: ' + A.errText(e)); });
           m.querySelector('[data-exp]').textContent = 'In attesa della playlist…';
         };
         const link = m.querySelector('[data-link]');
