@@ -130,6 +130,55 @@ ipcMain.handle('update-check', async () => {
 });
 ipcMain.handle('update-install', () => { if (updater) updater.quitAndInstall(false, true); });
 
+// MARK: - Passaggio alla nuova Armonia (versione 2, più leggera)
+// Quando è pubblicata, l'app lo segnala; con un clic salva la libreria in un file,
+// scarica il nuovo installer e lo apre. Il nuovo installer rimuove questa versione.
+
+const NEW_APP_FEED = 'https://github.com/Fambokki/armonia/releases/download/desktop-latest/latest.json';
+let newApp = null;
+
+async function checkNewApp() {
+  try {
+    const r = await net.fetch(NEW_APP_FEED, { cache: 'no-store' });
+    if (!r.ok) return;
+    const j = await r.json();
+    if (j && j.url && parseInt(j.version, 10) >= 2) { newApp = j; send('new-app', { version: j.version }); }
+  } catch { /* nessuna novità */ }
+}
+
+ipcMain.handle('new-app-install', async (_e, library) => {
+  if (!newApp) throw new Error('Nessuna nuova versione disponibile');
+  const fs = require('fs');
+  const os = require('os');
+  const crypto = require('crypto');
+  const dir = app.getPath('userData');
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'libreria-export.json'), library, 'utf8');
+
+  const r = await net.fetch(newApp.url);
+  if (!r.ok) throw new Error('Download non riuscito (' + r.status + ')');
+  const total = Number(r.headers.get('content-length')) || 0;
+  const reader = r.body.getReader();
+  const chunks = [];
+  let got = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    chunks.push(value);
+    got += value.length;
+    if (total) send('new-app-progress', Math.round(got / total * 100));
+  }
+  const buf = Buffer.concat(chunks);
+  if (newApp.sha256 && crypto.createHash('sha256').update(buf).digest('hex') !== String(newApp.sha256).toLowerCase()) {
+    throw new Error('Il file scaricato è danneggiato. Riprova.');
+  }
+  const file = path.join(os.tmpdir(), `Armonia-Setup-${newApp.version}.exe`);
+  fs.writeFileSync(file, buf);
+  require('child_process').spawn(file, [], { detached: true, stdio: 'ignore' }).unref();
+  setTimeout(() => app.exit(0), 500);
+  return true;
+});
+
 // MARK: - Avvio
 
 app.whenReady().then(() => {
@@ -158,6 +207,8 @@ app.whenReady().then(() => {
   createWindow();
   setupUpdater();
   yt.loadConfig();
+  setTimeout(checkNewApp, 8000);
+  setInterval(checkNewApp, 6 * 3600e3);
 });
 
 app.on('window-all-closed', () => app.quit());

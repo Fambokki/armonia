@@ -343,6 +343,43 @@
     else if (ctrl && e.key === ',') { e.preventDefault(); A.openSettings(); }
   });
 
+  // MARK: - Nuova Armonia (versione 2)
+
+  let newAppShown = false;
+  const offerNewApp = () => {
+    A.modal(`<h2>È pronta la nuova Armonia</h2>
+      <div class="d" style="line-height:1.5">È più leggera e veloce: occupa molta meno memoria e l'installer pesa pochi MB.
+      Brani che ti piacciono, playlist e cronologia passano da soli nella nuova app.<br><br>
+      Premendo <b>Installa</b> si apre l'installazione: segui i passaggi fino alla fine. Questa versione verrà rimossa al suo posto.</div>
+      <div class="imp-bar" style="margin-top:18px;visibility:hidden"><div></div></div>
+      <div class="imp-err" data-err></div>
+      <div class="row-btns" style="margin-top:18px"><button class="btn-text" data-x>Più tardi</button><button class="btn-white" data-ok>Installa</button></div>`, (m, close) => {
+      m.querySelector('[data-x]').onclick = close;
+      const ok = m.querySelector('[data-ok]');
+      const bar = m.querySelector('.imp-bar');
+      window.armonia.onNewAppProgress((p) => { bar.firstChild.style.width = p + '%'; });
+      ok.onclick = async () => {
+        ok.disabled = true;
+        ok.textContent = 'Download…';
+        bar.style.visibility = 'visible';
+        const lib = JSON.stringify({
+          library: localStorage.getItem('armonia.library.v1'),
+          session: localStorage.getItem('armonia.session.v1'),
+        });
+        try { await window.armonia.installNewApp(lib); ok.textContent = 'Apertura…'; }
+        catch (e) { ok.disabled = false; ok.textContent = 'Riprova'; m.querySelector('[data-err]').textContent = A.errText(e); }
+      };
+    });
+  };
+  if (window.armonia && window.armonia.onNewApp) {
+    window.armonia.onNewApp(() => {
+      pill.hidden = false;
+      pill.textContent = 'Nuova Armonia disponibile';
+      pill.onclick = offerNewApp;
+      if (!newAppShown) { newAppShown = true; offerNewApp(); }
+    });
+  }
+
   // MARK: - Aggiornamenti
 
   const pill = $('.update-pill');
