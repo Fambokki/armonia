@@ -29,9 +29,9 @@ window.A = window.A || {};
     };
   };
 
-  /** Indirizzi del servizio locale per audio e copertine (aggiunge gli User-Agent giusti e il CORS). */
-  A.mediaUrl = (u) => `${native.proxy}/a?u=${encodeURIComponent(u)}`;
-  A.canvasUrl = (u) => `${native.proxy}/i?u=${encodeURIComponent(u)}`;
+  /** Indirizzi del protocollo interno per audio e copertine (aggiunge gli User-Agent giusti e il CORS). */
+  A.mediaUrl = (u) => `${native.media}/a?u=${encodeURIComponent(u)}`;
+  A.canvasUrl = (u) => `${native.media}/i?u=${encodeURIComponent(u)}`;
 
   window.armonia = {
     yt: (method, ...args) => {

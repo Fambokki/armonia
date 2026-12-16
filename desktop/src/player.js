@@ -218,7 +218,9 @@
       P.failures = 0;
     } catch (e) {
       if (token !== loadToken) return;
-      fail(A.errText(e));
+      fail(e && e.name === 'NotSupportedError'
+        ? 'L\'audio di questo brano non si è caricato. Riprova tra poco o scegline un altro.'
+        : A.errText(e));
     }
     if (S.settings.autoRadio && S.settings.repeat === 'off' && P.index >= P.queue.length - 2) extendWithRadio(t);
   }

@@ -5,7 +5,7 @@ mod exportify;
 mod legacy;
 mod media;
 mod net;
-mod proxy;
+mod stream;
 mod updater;
 
 use tauri::{Manager, RunEvent, WebviewUrl, WebviewWindowBuilder};
@@ -20,7 +20,8 @@ fn app_info(app: tauri::AppHandle) -> serde_json::Value {
 }
 
 fn main() {
-    let proxy = proxy::start().expect("impossibile avviare il servizio audio locale");
+    let agents = std::sync::Arc::new(stream::Agents::default());
+    let agents_for_protocol = agents.clone();
 
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
@@ -31,12 +32,17 @@ fn main() {
             }
         }))
         .plugin(tauri_plugin_opener::init())
-        .manage(proxy.clone())
+        .manage(agents)
+        // Audio e copertine passano da "media://": stessa app, nessun server locale.
+        .register_asynchronous_uri_scheme_protocol("media", move |_ctx, request, responder| {
+            let agents = agents_for_protocol.clone();
+            std::thread::spawn(move || responder.respond(stream::handle(request, &agents)));
+        })
         .manage(updater::Updates::default())
         .invoke_handler(tauri::generate_handler![
             app_info,
             net::http,
-            proxy::set_user_agents,
+            stream::set_user_agents,
             media::player_state,
             updater::update_check,
             updater::update_install,
@@ -44,9 +50,10 @@ fn main() {
             legacy::legacy_library,
         ])
         .setup(move |app| {
+            let media = if cfg!(windows) { "http://media.localhost" } else { "media://localhost" };
             let init = format!(
-                "window.__ARMONIA__ = {{ proxy: {}, version: {} }};",
-                serde_json::to_string(&proxy.base()).unwrap(),
+                "window.__ARMONIA__ = {{ media: {}, version: {} }};",
+                serde_json::to_string(media).unwrap(),
                 serde_json::to_string(&app.package_info().version.to_string()).unwrap()
             );
             let win = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
