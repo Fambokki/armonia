@@ -55,17 +55,18 @@
 
   /** Tutti i brani di una raccolta (album, playlist, artista), anche oltre i primi 100. */
   async function collectionTracks(c) {
-    const page = await loadPage(c);
+    let page = await loadPage(c);
     if (page.kind === 'artist') {
+      // "Tutti i brani" dell'artista: una playlist lunga, letta fino in fondo qui sotto.
       const songs = page.sections.find((s) => s.items.some((i) => i.type === 'track'));
       if (songs && songs.more) {
-        try { const all = tracksOf(await loadPage(songs.more)); if (all.length) return all; } catch { /* si usano i brani principali */ }
+        try { const all = await loadPage(songs.more); if (tracksOf(all).length) page = all; } catch { /* si usano i brani principali */ }
       }
-      return tracksOf(page);
+      if (page.kind === 'artist') return tracksOf(page);
     }
     let list = tracksOf(page);
     let cont = page.continuation;
-    for (let i = 0; cont && i < 10; i++) {
+    for (let i = 0; cont && i < 20; i++) {
       try {
         const r = await A.api('more', cont);
         const seen = new Set(list.map((t) => t.id));
@@ -556,6 +557,15 @@
           split.appendChild(col);
         }
         pad.appendChild(split);
+        // Se il risultato principale è un artista: subito sotto i suoi brani e tutta la discografia.
+        if (best.type === 'collection' && best.kind === 'artist') {
+          const holder = A.h('<div class="artist-inline"></div>');
+          pad.appendChild(holder);
+          loadPage(best).then((page) => {
+            if (!holder.isConnected) return;
+            artistBody(holder, page, best, A.browseHash(best), { onlyMusic: true, prefix: ' di ' + page.title });
+          }).catch(() => holder.remove());
+        }
       }
       for (const s of secs) {
         if (s === top || s === songs) continue;
@@ -628,7 +638,8 @@
     const pad = A.h('<div class="pad"></div>');
     view.appendChild(pad);
     let mainTable = null;
-    for (const s of page.sections) {
+    if (isArtist) artistBody(pad, page, target, ctx);
+    for (const s of isArtist ? [] : page.sections) {
       const allTracks = s.items.every((i) => i.type === 'track');
       if (allTracks && !s.carousel && s.rows <= 1) {
         if (isArtist) {
@@ -656,6 +667,82 @@
       }
     });
   };
+
+  // MARK: - Artisti: tutti i brani e tutta la discografia
+
+  /** Tutti gli elementi dietro un "Mostra tutto" (con le pagine successive), senza doppioni. */
+  async function fullItems(target) {
+    const page = await loadPage(target);
+    const items = page.sections.flatMap((x) => x.items);
+    let cont = page.continuation;
+    for (let i = 0; cont && i < 6; i++) {
+      try {
+        const r = await A.api('more', cont);
+        items.push(...r.sections.flatMap((x) => x.items));
+        cont = r.continuation;
+      } catch { break; }
+    }
+    const seen = new Set();
+    return items.filter((it) => {
+      const k = it.type === 'track' ? it.id : it.browseId;
+      if (seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    });
+  }
+
+  /** Sostituisce il carosello con l'elenco completo (es. tutti gli album), senza dover premere "Mostra tutto". */
+  function expandSection(el, s) {
+    fullItems(s.more).then((items) => {
+      if (!el.isConnected || items.length <= s.items.length) return;
+      const row = el.querySelector('.row, .grid');
+      if (!row) return;
+      row.className = 'grid';
+      row.innerHTML = items.map(cardHTML).join('');
+      const all = el.querySelector('.see-all');
+      if (all) all.remove();
+      const h2 = el.querySelector('.section-head h2');
+      if (h2) h2.insertAdjacentHTML('beforeend', ` <span class="count">${items.length}</span>`);
+      A.refreshPlaying();
+    }).catch(() => { /* resta il carosello con "Mostra tutto" */ });
+  }
+
+  /**
+   * Corpo della pagina di un artista: brani popolari con "Tutti i brani" e discografia completa.
+   * Con onlyMusic (nella ricerca) mostra solo brani, album e singoli; prefix aggiunge "di <artista>" ai titoli.
+   */
+  function artistBody(pad, page, target, ctx, { onlyMusic = false, prefix = '' } = {}) {
+    const artist = { type: 'collection', browseId: target.browseId, params: target.params || null, title: page.title, thumbnail: page.thumbnail, kind: 'artist' };
+    for (const s of page.sections) {
+      if (!s.items.length) continue;
+      const allTracks = s.items.every((i) => i.type === 'track');
+      if (allTracks && !s.carousel && s.rows <= 1) {
+        const title = (s.title || 'Brani popolari') + prefix;
+        const el = sectionEl({ ...s, title, more: null }, { album: true, context: ctx, limit: 5 });
+        const head = el.querySelector('.section-head');
+        const btn = A.h('<a class="see-all">Tutti i brani</a>');
+        head.appendChild(btn);
+        btn.onclick = async () => {
+          btn.textContent = 'Caricamento…';
+          try {
+            const all = await collectionTracks(artist);
+            if (!el.isConnected) return;
+            el.querySelector('.tracks').replaceWith(trackTable(all, { album: true, context: ctx }));
+            head.querySelector('h2').innerHTML = `${esc((s.title || 'Brani') + prefix)} <span class="count">${all.length}</span>`;
+            btn.remove();
+          } catch (e) { btn.textContent = 'Tutti i brani'; A.toast(errText(e), true); }
+        };
+        pad.appendChild(el);
+        continue;
+      }
+      const discography = s.items.some((i) => i.type === 'collection' && i.kind === 'album');
+      if (onlyMusic && !discography) continue;
+      const el = sectionEl({ ...s, title: s.title ? s.title + prefix : '' });
+      pad.appendChild(el);
+      if (discography && s.more) expandSection(el, s);
+    }
+    A.refreshPlaying();
+  }
 
   // MARK: - Libreria locale
 

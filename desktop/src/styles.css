@@ -523,3 +523,6 @@ svg { display: block; fill: currentColor; }
 .trow.drop-before { box-shadow: inset 0 2px 0 var(--pink); }
 .trow.drop-after { box-shadow: inset 0 -2px 0 var(--pink); }
 .hint { color: var(--muted); font-size: 13px; margin: 14px 16px 0; }
+
+/* Numero di elementi accanto al titolo di una sezione completa */
+.section-head h2 .count { color: var(--muted); font-weight: 600; font-size: .7em; margin-left: 6px; }
