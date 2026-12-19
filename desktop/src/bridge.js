@@ -32,6 +32,7 @@ window.A = window.A || {};
   /** Indirizzi del protocollo interno per audio e copertine (aggiunge gli User-Agent giusti e il CORS). */
   A.mediaUrl = (u) => `${native.media}/a?u=${encodeURIComponent(u)}`;
   A.canvasUrl = (u) => `${native.media}/i?u=${encodeURIComponent(u)}`;
+  A.fileUrl = (rel) => `${native.media}/f?p=${encodeURIComponent(rel)}`;
 
   window.armonia = {
     yt: (method, ...args) => {
@@ -48,6 +49,23 @@ window.A = window.A || {};
     openExportify: () => invoke('exportify_open'),
     onExportify: (cb) => on('exportify', cb),
     legacyLibrary: () => invoke('legacy_library'),
+    // Download e file sul PC
+    download: (id, url, ext) => invoke('download', { id, url, ext }),
+    cancelDownload: (id) => invoke('cancel_download', { id }),
+    onDownloadProgress: (cb) => on('download-progress', cb),
+    deleteFile: (file) => invoke('delete_file', { file }).catch(() => {}),
+    importLocal: (paths) => invoke('import_local', { paths }),
+    storageInfo: () => invoke('storage_info'),
+    fetchText: (url) => invoke('fetch_text', { url }),
+    writeText: (path, text) => invoke('write_text', { path, text }),
+    readText: (path) => invoke('read_text', { path }),
+    // Finestre di Windows per aprire e salvare file
+    openDialog: (options) => invoke('plugin:dialog|open', { options }),
+    saveDialog: (options) => invoke('plugin:dialog|save', { options }),
+    setIcon: async (url) => {
+      const buf = new Uint8Array(await (await fetch(url)).arrayBuffer());
+      return T.window.getCurrentWindow().setIcon(buf);
+    },
     openExternal: (url) => invoke('plugin:opener|open_url', { url }),
   };
 

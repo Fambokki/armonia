@@ -101,47 +101,45 @@
   if (window.armonia && window.armonia.onExportify) window.armonia.onExportify((r) => onExportify && onExportify(r));
 
   A.openSpotifyImport = () => {
-    A.modal('', (m, close) => {
-      m.classList.add('import');
-      let alive = true;
-      const bg = m.parentElement;
-      const isOpen = () => alive && bg.isConnected;
-      const finish = () => { alive = false; onExportify = null; close(); };
+    let alive = true;
+    const sh = A.sheet({ title: 'Importa da Spotify', wide: true, left: { label: 'Chiudi' }, onClose: () => { alive = false; onExportify = null; } });
+    {
+      const m = sh.el;
+      const isOpen = () => alive && sh.isOpen();
+      const finish = () => sh.close();
 
       // Passo 1: scelta della fonte
       const choose = (error = '', waiting = false) => {
-        m.innerHTML = `<div class="imp-head"><div class="imp-logo">${I('addQueue')}</div><div><h2>Importa da Spotify</h2>
-            <div class="d">Armonia cerca ogni brano su YouTube Music e crea una playlist nella tua libreria.</div></div></div>
+        m.innerHTML = `<p>Armonia cerca ogni brano su YouTube Music e crea una playlist nella tua libreria.</p>
           <div class="imp-opt main">
             <div class="imp-t">Accedi a Spotify <span class="tag">Consigliato · nessun limite di brani</span></div>
-            <div class="d">Si apre Exportify in una finestra: accedi con il tuo account Spotify e premi <b>Export</b> accanto alla playlist. Funziona anche con Brani che ti piacciono e con le playlist private. Armonia riceve l'elenco da sola.</div>
-            <button class="btn-white" data-exp>${waiting ? 'In attesa della playlist…' : 'Apri Exportify'}</button>
+            <div class="d">Si apre Exportify in una finestra: accedi con il tuo account Spotify e premi <b>Export</b> accanto alla playlist. Funziona anche con "Brani che ti piacciono" di Spotify e con le playlist private. Armonia riceve l'elenco da sola.</div>
+            <button class="gbtn glass tinted interactive" data-exp><span>${waiting ? 'In attesa della playlist…' : 'Apri Exportify'}</span></button>
           </div>
           <div class="imp-opt">
             <div class="imp-t">Incolla un link <span class="tag">Solo playlist pubbliche · circa 100 brani</span></div>
             <div class="d">In Spotify: <b>···</b> sulla playlist → Condividi → Copia link.</div>
             <div class="imp-row"><input type="text" placeholder="https://open.spotify.com/playlist/…" spellcheck="false" data-link>
-              <button class="btn-outline" data-go-link>Importa</button></div>
+              <button class="gbtn glass interactive" data-go-link style="flex:none;height:40px;margin:0;padding:0 18px"><span>Importa</span></button></div>
           </div>
           <div class="imp-opt drop" data-drop>
             <div class="imp-t">Da file CSV</div>
             <div class="d">Hai già esportato una playlist (per esempio da exportify.app)? Trascina qui il file .csv oppure sceglilo.</div>
-            <button class="btn-outline" data-file>Scegli file</button><input type="file" accept=".csv,text/csv" hidden>
+            <button class="gbtn glass interactive" data-file><span>Scegli file</span></button><input type="file" accept=".csv,text/csv" hidden>
           </div>
-          ${error ? `<div class="imp-err">${esc(error)}</div>` : ''}
-          <div class="row-btns"><button class="btn-text" data-x>Chiudi</button></div>`;
+          ${error ? `<div class="imp-err">${esc(error)}</div>` : ''}`;
 
-        m.querySelector('[data-x]').onclick = finish;
+        { const x = m.querySelector('[data-x]'); if (x) x.onclick = finish; }
         m.querySelector('[data-exp]').onclick = () => {
           if (!window.armonia) return;
           onExportify = (r) => {
             if (!isOpen()) return;
             if (r.text) { const songs = A.parseSpotifyCSV(r.text); songs.length ? start(r.name, songs) : choose('Nel file ricevuto non ho trovato titoli e artisti.'); }
             else if (r.error) choose(r.error);
-            else if (r.closed) { const b = m.querySelector('[data-exp]'); if (b) b.textContent = 'Apri Exportify'; }
+            else if (r.closed) { const b = m.querySelector('[data-exp]'); if (b) b.innerHTML = '<span>Apri Exportify</span>'; }
           };
           Promise.resolve(window.armonia.openExportify()).catch((e) => { if (isOpen()) choose('Non riesco ad aprire Exportify: ' + A.errText(e)); });
-          m.querySelector('[data-exp]').textContent = 'In attesa della playlist…';
+          m.querySelector('[data-exp]').innerHTML = '<span>In attesa della playlist…</span>';
         };
         const link = m.querySelector('[data-link]');
         const goLink = async () => {
@@ -185,8 +183,8 @@
           <div class="d" style="margin-bottom:14px">${esc(name)} · ${songs.length} ${songs.length === 1 ? 'brano' : 'brani'}</div>
           <div class="imp-bar"><div></div></div><div class="imp-count">0 di ${songs.length}</div>
           ${songs.length > 200 ? '<div class="d" style="margin-top:10px">Playlist lunga: ci vorrà qualche minuto. Puoi continuare ad ascoltare musica nel frattempo.</div>' : ''}
-          <div class="row-btns" style="margin-top:20px"><button class="btn-text" data-x>Annulla</button></div>`;
-        m.querySelector('[data-x]').onclick = finish;
+          <div class="btn-row" style="margin-top:20px;max-width:none"><button class="gbtn glass interactive" data-x><span>Annulla</span></button></div>`;
+        { const x = m.querySelector('[data-x]'); if (x) x.onclick = finish; }
         const bar = m.querySelector('.imp-bar div'), count = m.querySelector('.imp-count');
         const matches = await match(songs, (done) => {
           bar.style.width = (done / songs.length * 100) + '%';
@@ -203,33 +201,34 @@
         const isLiked = /^(liked songs|brani che ti piacciono)$/i.test(name.trim());
         m.innerHTML = `<h2>Trovati ${songs.length - missing.length} brani su ${songs.length}</h2>
           ${partial ? '<div class="imp-err" style="margin:0 0 14px">Dal link Spotify mostra solo i primi 100 brani. Per la playlist completa usa "Accedi a Spotify".</div>' : ''}
-          <div class="field"><label>Nome della playlist</label><input type="text" maxlength="100" value="${esc(isLiked ? 'Brani che ti piacciono (Spotify)' : name)}"></div>
+          <div class="form-head">Nome della playlist</div>
+          <div class="form"><div class="frow"><input type="text" maxlength="100" value="${esc(isLiked ? 'Preferiti (Spotify)' : name)}"></div></div>
           <div class="imp-list">
-            ${missing.length ? `<div class="qlabel">Non trovati (${missing.length})</div>${missing.map((s) => `<div class="imp-miss"><div class="n">${esc(s.title)}</div><div class="a">${esc(s.artist)}</div></div>`).join('')}` : ''}
+            ${missing.length ? `<div class="qlabel">Non trovati (${missing.length})</div>${missing.map((s) => `<div class="imp-miss"><div class="t">${esc(s.title)}</div><div class="s">${esc(s.artist)}</div></div>`).join('')}` : ''}
             <div class="qlabel">Abbinamenti</div>
-            ${songs.map((s, i) => (matches[i] ? `<div class="qitem">${A.coverHTML(matches[i].thumbnail, '', 80)}<div style="min-width:0"><div class="n">${esc(matches[i].title)} <span class="a">· ${esc(matches[i].artist)}</span></div><div class="a">Spotify: ${esc(s.title)} – ${esc(s.artist)}</div></div><span></span></div>` : '')).join('')}
+            ${songs.map((s, i) => (matches[i] ? `<div class="trk">${A.coverHTML(matches[i].thumbnail, '', 80)}<div class="meta"><div class="t">${esc(matches[i].title)} <span class="muted">· ${esc(matches[i].artist)}</span></div><div class="s">Spotify: ${esc(s.title)} – ${esc(s.artist)}</div></div></div>` : '')).join('')}
           </div>
-          <div class="row-btns" style="margin-top:18px">
-            <button class="btn-text" data-x>Annulla</button>
-            <button class="btn-outline" data-like ${found.length ? '' : 'disabled'} style="height:44px">Aggiungi a Brani che ti piacciono</button>
-            <button class="btn-white" data-ok ${found.length ? '' : 'disabled'}>Crea playlist</button></div>`;
+          <div class="btn-row" style="margin-top:18px;max-width:none">
+            <button class="gbtn glass interactive" data-x><span>Annulla</span></button>
+            <button class="gbtn glass interactive" data-like ${found.length ? '' : 'disabled'}><span>Aggiungi ai Preferiti</span></button>
+            <button class="gbtn glass tinted interactive" data-ok ${found.length ? '' : 'disabled'}><span>Crea playlist</span></button></div>`;
         const input = m.querySelector('input');
-        m.querySelector('[data-x]').onclick = finish;
+        { const x = m.querySelector('[data-x]'); if (x) x.onclick = finish; }
         m.querySelector('[data-ok]').onclick = () => {
           const p = S.createPlaylist(input.value.trim() || 'Da Spotify', found);
           finish();
           A.toast(`Creata ${p.name} con ${found.length} brani`);
-          A.go('#/playlist/' + p.id);
+          A.go('#/list/' + p.id);
         };
         m.querySelector('[data-like]').onclick = () => {
           const n = S.likeMany(found);
           finish();
-          A.toast(n ? `${n} brani aggiunti a Brani che ti piacciono` : 'Erano già tutti in Brani che ti piacciono');
-          A.go('#/liked');
+          A.toast(n ? `${n} brani aggiunti ai Preferiti` : 'Erano già tutti nei Preferiti');
+          A.go('#/list/liked');
         };
       };
 
       choose();
-    });
+    }
   };
 })();

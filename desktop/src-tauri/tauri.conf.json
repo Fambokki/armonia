@@ -16,9 +16,9 @@
         "script-src": "'self'",
         "style-src": "'self' 'unsafe-inline'",
         "font-src": "'self'",
-        "img-src": "'self' data: https: http://media.localhost media:",
-        "media-src": "http://media.localhost media: blob:",
-        "connect-src": "ipc: http://ipc.localhost http://media.localhost media:"
+        "img-src": "'self' data: blob: https: http: http://media.localhost media:",
+        "media-src": "http://media.localhost media: blob: https: http:",
+        "connect-src": "'self' ipc: http://ipc.localhost http://media.localhost media:"
       }
     }
   },

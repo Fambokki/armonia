@@ -10,6 +10,15 @@ use tauri::http::{header, Request, Response, StatusCode};
 #[derive(Default)]
 pub struct Agents(RwLock<HashMap<String, String>>);
 
+impl Agents {
+    /// User-Agent del client di YouTube che ha generato il link (parametro "c").
+    pub fn for_url(&self, url: &reqwest::Url) -> String {
+        let c = url.query_pairs().find(|(k, _)| k == "c").map(|(_, v)| v.to_string()).unwrap_or_default();
+        let map = self.0.read().unwrap();
+        map.get(&c).or_else(|| map.get("VISIONOS")).cloned().unwrap_or_else(|| FALLBACK_UA.to_string())
+    }
+}
+
 const AUDIO_HOSTS: &[&str] = &["googlevideo.com"];
 const IMAGE_HOSTS: &[&str] = &["ytimg.com", "ggpht.com", "googleusercontent.com"];
 const FALLBACK_UA: &str = "Mozilla/5.0 (Macintosh; Intel Mac OS X 15_7_3) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15";
@@ -45,9 +54,12 @@ fn parse_range(v: &str) -> Option<(u64, Option<u64>)> {
     Some((start, end))
 }
 
-pub fn handle(req: Request<Vec<u8>>, agents: &Agents) -> Response<Vec<u8>> {
+pub fn handle(req: Request<Vec<u8>>, agents: &Agents, data_dir: Option<std::path::PathBuf>) -> Response<Vec<u8>> {
     let uri = req.uri();
     let kind = uri.path().trim_matches('/');
+    if kind == "f" {
+        return local_file(&req, data_dir);
+    }
     let target = uri
         .query()
         .and_then(|q| reqwest::Url::parse(&format!("http://x/?{q}")).ok())
@@ -71,11 +83,7 @@ pub fn handle(req: Request<Vec<u8>>, agents: &Agents) -> Response<Vec<u8>> {
 }
 
 fn audio(req: &Request<Vec<u8>>, target: reqwest::Url, agents: &Agents) -> Response<Vec<u8>> {
-    let c = target.query_pairs().find(|(k, _)| k == "c").map(|(_, v)| v.to_string()).unwrap_or_default();
-    let ua = {
-        let map = agents.0.read().unwrap();
-        map.get(&c).or_else(|| map.get("VISIONOS")).cloned().unwrap_or_else(|| FALLBACK_UA.to_string())
-    };
+    let ua = agents.for_url(&target);
     let (start, end) = req
         .headers()
         .get(header::RANGE)
@@ -120,4 +128,51 @@ fn audio(req: &Request<Vec<u8>>, target: reqwest::Url, agents: &Agents) -> Respo
 #[tauri::command]
 pub fn set_user_agents(state: tauri::State<'_, Arc<Agents>>, map: HashMap<String, String>) {
     state.0.write().unwrap().extend(map);
+}
+
+/// Brani scaricati e file importati, letti dal disco a pezzi (salti nel brano compresi).
+fn local_file(req: &Request<Vec<u8>>, data_dir: Option<std::path::PathBuf>) -> Response<Vec<u8>> {
+    use std::io::{Read, Seek, SeekFrom};
+    let rel = req
+        .uri()
+        .query()
+        .and_then(|q| reqwest::Url::parse(&format!("http://x/?{q}")).ok())
+        .and_then(|u| u.query_pairs().find(|(k, _)| k == "p").map(|(_, v)| v.replace('\\', "/")));
+    let (Some(rel), Some(dir)) = (rel, data_dir) else { return reply(400, vec![], &[]) };
+    let ok = (rel.starts_with("downloads/") || rel.starts_with("locals/")) && !rel.split('/').any(|p| p == ".." || p.is_empty());
+    if !ok {
+        return reply(403, vec![], &[]);
+    }
+    let path = dir.join(&rel);
+    let Ok(mut f) = std::fs::File::open(&path) else { return reply(404, vec![], &[]) };
+    let total = f.metadata().map(|m| m.len()).unwrap_or(0);
+    let (start, end) = req
+        .headers()
+        .get(header::RANGE)
+        .and_then(|v| v.to_str().ok())
+        .and_then(parse_range)
+        .unwrap_or((0, None));
+    if total == 0 || start >= total {
+        return reply(416, vec![], &[("Content-Range", format!("bytes */{total}"))]);
+    }
+    let last = end.unwrap_or(start + CHUNK * 4 - 1).min(start + CHUNK * 4 - 1).min(total - 1);
+    let mut body = vec![0u8; (last - start + 1) as usize];
+    if f.seek(SeekFrom::Start(start)).is_err() || f.read_exact(&mut body).is_err() {
+        return reply(500, vec![], &[]);
+    }
+    let ext = rel.rsplit('.').next().unwrap_or("").to_lowercase();
+    let ct = match ext.as_str() {
+        "webm" | "weba" => "audio/webm",
+        "opus" | "ogg" | "oga" => "audio/ogg",
+        "m4a" | "mp4" | "aac" => "audio/mp4",
+        "mp3" => "audio/mpeg",
+        "flac" => "audio/flac",
+        "wav" => "audio/wav",
+        _ => "application/octet-stream",
+    };
+    reply(206, body, &[
+        ("Content-Type", ct.to_string()),
+        ("Accept-Ranges", "bytes".to_string()),
+        ("Content-Range", format!("bytes {start}-{last}/{total}")),
+    ])
 }

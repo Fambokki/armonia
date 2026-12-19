@@ -38,6 +38,30 @@ window.A = window.A || {};
     edit: '<path d="m15.2 3.6 5.2 5.2L9.2 20H4v-5.2L15.2 3.6Zm0 2.8L6 15.6V18h2.4l9.2-9.2-2.4-2.4Z"/>',
     chevron: '<path d="m9 5 7 7-7 7-1.4-1.4 5.6-5.6-5.6-5.6L9 5Z"/>',
     expand: '<path d="M4 4h7v2H7.4l4.3 4.3-1.4 1.4L6 7.4V11H4V4Zm16 16h-7v-2h3.6l-4.3-4.3 1.4-1.4 4.3 4.3V13h2v7Z"/>',
+    homeFill: '<path d="M12.7 2.6a1.1 1.1 0 0 0-1.4 0L2.8 9.4c-.5.4-.8 1-.8 1.6v9.2C2 21.2 2.8 22 3.8 22H9v-6.2c0-.7.5-1.2 1.2-1.2h3.6c.7 0 1.2.5 1.2 1.2V22h5.2c1 0 1.8-.8 1.8-1.8V11c0-.6-.3-1.2-.8-1.6l-8.5-6.8Z"/>',
+    mic: '<path d="M12 2.5a3.6 3.6 0 0 1 3.6 3.6v5.6a3.6 3.6 0 1 1-7.2 0V6.1A3.6 3.6 0 0 1 12 2.5Zm-6.2 8.4c.6 0 1 .4 1 1a5.2 5.2 0 0 0 10.4 0c0-.6.4-1 1-1s1 .4 1 1a7.2 7.2 0 0 1-6.2 7.1V21h2.8c.6 0 1 .4 1 1s-.4 1-1 1H8.2c-.6 0-1-.4-1-1s.4-1 1-1H11v-2.9A7.2 7.2 0 0 1 4.8 12c0-.6.4-1 1-1Z"/>',
+    stack: '<path d="M6.5 3h11c.6 0 1 .4 1 1s-.4 1-1 1h-11c-.6 0-1-.4-1-1s.4-1 1-1Zm-2 3.5h15c.6 0 1 .4 1 1s-.4 1-1 1h-15c-.6 0-1-.4-1-1s.4-1 1-1ZM4.8 10h14.4c1.6 0 2.8 1.2 2.8 2.8v6.4c0 1.6-1.2 2.8-2.8 2.8H4.8C3.2 22 2 20.8 2 19.2v-6.4C2 11.2 3.2 10 4.8 10Z"/>',
+    download: '<path d="M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20Zm0 1.8a8.2 8.2 0 1 0 0 16.4 8.2 8.2 0 0 0 0-16.4Zm0 3c.5 0 .9.4.9.9v6.6l2.3-2.3a.9.9 0 1 1 1.3 1.3l-3.8 3.8a.9.9 0 0 1-1.3 0l-3.8-3.8a.9.9 0 1 1 1.3-1.3l2.2 2.3V7.7c0-.5.4-.9.9-.9Z"/>',
+    downloadFill: '<path d="M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20Zm0 4.8c-.5 0-.9.4-.9.9v6.6l-2.2-2.3a.9.9 0 1 0-1.3 1.3l3.8 3.8c.4.4.9.4 1.3 0l3.8-3.8a.9.9 0 1 0-1.3-1.3l-2.3 2.3V7.7c0-.5-.4-.9-.9-.9Z"/>',
+    drive: '<path d="M6.4 4h11.2c1 0 1.9.6 2.3 1.5L22 10.6V17a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3v-6.4l2.1-5.1C4.5 4.6 5.4 4 6.4 4Zm0 2c-.2 0-.4.1-.5.3L4.5 10h15L18 6.3a.6.6 0 0 0-.5-.3H6.4ZM4 12v5a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-5H4Zm13 2a1.2 1.2 0 1 1 0 2.4 1.2 1.2 0 0 1 0-2.4Z"/>',
+    noteList: '<path d="M3 5h11v2H3V5Zm0 5h11v2H3v-2Zm0 5h7v2H3v-2Zm13-11h5v2.6h-3V17a3 3 0 1 1-2-2.8V4Z"/>',
+    plusCircle: '<path d="M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20Zm0 1.8a8.2 8.2 0 1 0 0 16.4 8.2 8.2 0 0 0 0-16.4Zm0 3.4c.5 0 .9.4.9.9v3h3c.5 0 .9.4.9.9s-.4.9-.9.9h-3v3c0 .5-.4.9-.9.9s-.9-.4-.9-.9v-3h-3a.9.9 0 1 1 0-1.8h3v-3c0-.5.4-.9.9-.9Z"/>',
+    chevronDown: '<path d="M4.3 8.3a1 1 0 0 1 1.4 0L12 14.6l6.3-6.3a1 1 0 1 1 1.4 1.4l-7 7a1 1 0 0 1-1.4 0l-7-7a1 1 0 0 1 0-1.4Z"/>',
+    chevronLeft: '<path d="M15.7 4.3a1 1 0 0 1 0 1.4L9.4 12l6.3 6.3a1 1 0 1 1-1.4 1.4l-7-7a1 1 0 0 1 0-1.4l7-7a1 1 0 0 1 1.4 0Z"/>',
+    chevronRight: '<path d="M8.3 4.3a1 1 0 0 1 1.4 0l7 7a1 1 0 0 1 0 1.4l-7 7a1 1 0 1 1-1.4-1.4l6.3-6.3-6.3-6.3a1 1 0 0 1 0-1.4Z"/>',
+    share: '<path d="M12 2.5c.3 0 .5.1.7.3l3.5 3.5a1 1 0 1 1-1.4 1.4L13 5.9V15a1 1 0 1 1-2 0V5.9L9.2 7.7a1 1 0 0 1-1.4-1.4l3.5-3.5c.2-.2.4-.3.7-.3ZM6 10h2a1 1 0 1 1 0 2H6.5v7.5h11V12H16a1 1 0 1 1 0-2h2c.8 0 1.5.7 1.5 1.5v8.5c0 .8-.7 1.5-1.5 1.5H6c-.8 0-1.5-.7-1.5-1.5v-8.5c0-.8.7-1.5 1.5-1.5Z"/>',
+    importIc: '<path d="M12 2.5c.6 0 1 .4 1 1v9.1l1.8-1.8a1 1 0 1 1 1.4 1.4l-3.5 3.5a1 1 0 0 1-1.4 0l-3.5-3.5a1 1 0 1 1 1.4-1.4l1.8 1.8V3.5c0-.6.4-1 1-1ZM6 10h1a1 1 0 1 1 0 2h-.5v7.5h11V12H17a1 1 0 1 1 0-2h1c.8 0 1.5.7 1.5 1.5v8.5c0 .8-.7 1.5-1.5 1.5H6c-.8 0-1.5-.7-1.5-1.5v-8.5c0-.8.7-1.5 1.5-1.5Z"/>',
+    waveAdd: '<path d="M4 9h2v6H4V9Zm4-4h2v14H8V5Zm4 3h2v8h-2V8Zm6 3h2v3h3v2h-3v3h-2v-3h-3v-2h3v-3Z"/>',
+    back15: '<path d="M12 4V1.5L7.5 5 12 8.5V6a7 7 0 1 1-7 7H3a9 9 0 1 0 9-9Z"/>',
+    fwd30: '<path d="M12 4V1.5L16.5 5 12 8.5V6a7 7 0 1 0 7 7h2a9 9 0 1 1-9-9Z"/>',
+    checkCircle: '<path d="M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20Zm4.3 6.3-5.6 5.6-2.4-2.4-1.4 1.4 3.8 3.8 7-7-1.4-1.4Z"/>',
+    xCircle: '<path d="M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20Zm-3.3 5.3L7.3 8.7 10.6 12l-3.3 3.3 1.4 1.4 3.3-3.3 3.3 3.3 1.4-1.4-3.3-3.3 3.3-3.3-1.4-1.4L12 10.6 8.7 7.3Z"/>',
+    circle: '<path d="M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20Zm0 1.8a8.2 8.2 0 1 0 0 16.4 8.2 8.2 0 0 0 0-16.4Z"/>',
+    handle: '<path d="M4 7h16v1.8H4V7Zm0 4.1h16v1.8H4v-1.8Zm0 4.1h16V17H4v-1.8Z"/>',
+    minus: '<path d="M5 11h14v2H5z"/>',
+    sortArrows: '<path d="M7 3.5 11 7.5l-1.4 1.4L8 7.3V19H6V7.3L4.4 8.9 3 7.5l4-4Zm10 17-4-4 1.4-1.4L16 16.7V5h2v11.7l1.6-1.6 1.4 1.4-4 4Z"/>',
+    appBadge: '<path d="M6 3h7.2a5.5 5.5 0 0 0 7.8 7.8V18a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3Zm12.5-1a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7Z"/>',
+    gauge: '<path d="M12 4a9 9 0 0 1 8.5 12l-1.9-.7A7 7 0 1 0 5.4 15.3l-1.9.7A9 9 0 0 1 12 4Zm4.2 4.4 1.4 1.4-4.2 4.3a2 2 0 1 1-1.4-1.4l4.2-4.3Z"/>',
     // Il simbolo di Armonia: nota con onde sonore.
     check: '<path d="M9.5 16.2 5.3 12l-1.4 1.4 5.6 5.6 11-11-1.4-1.4z"/>',
     sort: '<path d="M3 6h13v2H3zm0 5h9v2H3zm0 5h5v2H3zm15-8h2v9.2l2.3-2.3 1.4 1.4-4.7 4.7-4.7-4.7 1.4-1.4 2.3 2.3z"/>',
@@ -71,7 +95,7 @@ window.A = window.A || {};
   A.errText = (e) => String((e && e.message) || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
 
   A.coverHTML = (url, cls = '', size = 300, kind = '') => {
-    const round = kind === 'artist' ? ' round-cover' : '';
+    const round = kind === 'artist' ? ' round' : '';
     if (!url) return `<div class="cover ph-tile ${cls}${round}">${A.icon(kind === 'artist' ? 'person' : 'note')}</div>`;
     return `<img class="cover ${cls}${round}" loading="lazy" decoding="async" alt="" src="${A.esc(A.art(url, size))}">`;
   };
@@ -144,7 +168,9 @@ window.A = window.A || {};
     m.dataset.level = level;
     for (const it of items) {
       if (it === 'sep') { m.appendChild(document.createElement('hr')); continue; }
-      const b = A.h(`<button role="menuitem"${it.checked ? ' class="checked" aria-checked="true"' : ''}>${it.icon ? A.icon(it.icon) : ''}<span>${A.esc(it.label)}</span>${it.checked ? `<span class="tick">${A.icon('check')}</span>` : ''}${it.submenu ? `<span class="arrow">${A.icon('chevron')}</span>` : ''}</button>`);
+      if (it.title) { m.appendChild(A.h(`<div class="menu-title">${A.esc(it.title)}</div>`)); continue; }
+      const cls = [it.checked ? 'checked' : '', it.danger ? 'danger' : ''].filter(Boolean).join(' ');
+      const b = A.h(`<button role="menuitem"${cls ? ` class="${cls}"` : ''}${it.checked ? ' aria-checked="true"' : ''}><span>${A.esc(it.label)}</span>${it.checked ? `<span class="tick">${A.icon('check')}</span>` : (it.icon ? A.icon(it.icon) : '')}${it.submenu ? `<span class="arrow">${A.icon('chevron')}</span>` : ''}</button>`);
       if (it.submenu) {
         const open = () => {
           document.querySelectorAll(`.menu[data-level="${level + 1}"]`).forEach((s) => s.remove());
@@ -172,29 +198,87 @@ window.A = window.A || {};
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') A.closeMenus(); });
   window.addEventListener('blur', () => A.closeMenus());
 
-  // MARK: - Finestre
+  // MARK: - Fogli (come le "sheet" di iOS)
 
-  A.modal = (html, onMount) => {
-    const bg = A.h(`<div class="modal-bg"><div class="modal" role="dialog" aria-modal="true">${html}</div></div>`);
-    const close = () => bg.remove();
+  /**
+   * Foglio con barra in alto: { title, left: {label, action}, right: {label, action, strong}, html, wide }.
+   * Restituisce { el (contenuto), close, nav }.
+   */
+  A.sheet = ({ title = '', left = null, right = null, html = '', wide = false, onClose = null }) => {
+    const bg = A.h(`<div class="sheet-bg"><div class="sheet glass${wide ? ' wide' : ''}" role="dialog" aria-modal="true">
+      <div class="sheet-nav"><div class="l"></div><h2>${A.esc(title)}</h2><div class="r"></div></div>
+      <div class="sheet-body">${html}</div></div></div>`);
+    let closed = false;
+    const close = () => { if (closed) return; closed = true; bg.remove(); onClose && onClose(); };
+    const navBtn = (where, b) => {
+      if (!b) return;
+      const btn = A.h(`<button class="${b.strong ? 'strong' : ''}">${A.esc(b.label)}</button>`);
+      btn.onclick = () => (b.action ? b.action(close) : close());
+      bg.querySelector('.sheet-nav .' + where).appendChild(btn);
+    };
+    navBtn('l', left);
+    navBtn('r', right);
     bg.addEventListener('mousedown', (e) => { if (e.target === bg) close(); });
-    bg.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
+    bg.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } });
     document.body.appendChild(bg);
-    onMount && onMount(bg.querySelector('.modal'), close);
-    return close;
+    const el = bg.querySelector('.sheet-body');
+    const sheet = bg.querySelector('.sheet');
+    sheet.tabIndex = -1;
+    setTimeout(() => { if (!sheet.contains(document.activeElement)) sheet.focus(); }, 20);
+    return { el, close, nav: bg.querySelector('.sheet-nav'), sheet, isOpen: () => !closed };
   };
 
-  A.prompt = (title, value, action, placeholder = '') => new Promise((resolve) => {
-    A.modal(`<h2>${A.esc(title)}</h2>
-      <div class="field"><input type="text" maxlength="100" placeholder="${A.esc(placeholder)}" value="${A.esc(value)}"></div>
-      <div class="row-btns"><button class="btn-text" data-x>Annulla</button><button class="btn-white" data-ok>${A.esc(action)}</button></div>`, (m, close) => {
-      const input = m.querySelector('input');
-      const ok = () => { const v = input.value.trim(); if (!v) return; close(); resolve(v); };
-      m.querySelector('[data-ok]').onclick = ok;
-      m.querySelector('[data-x]').onclick = () => { close(); resolve(null); };
-      input.addEventListener('keydown', (e) => { if (e.key === 'Enter') ok(); });
-      setTimeout(() => { input.focus(); input.select(); }, 30);
+  /** Compatibilità: finestra semplice con HTML libero. */
+  A.modal = (html, onMount) => {
+    const s = A.sheet({ html });
+    onMount && onMount(s.el, s.close);
+    return s.close;
+  };
+
+  /** Nome di una playlist: campo che si allarga con il testo, Invio per confermare. */
+  A.prompt = (title, value, action, placeholder = 'Nome della playlist') => new Promise((resolve) => {
+    let done = false;
+    const s = A.sheet({
+      title,
+      left: { label: 'Annulla', action: (close) => close() },
+      right: { label: action, strong: true, action: () => ok() },
+      html: `<div class="form" style="margin-top:6px"><div class="frow"><textarea rows="1" maxlength="100" placeholder="${A.esc(placeholder)}" style="flex:1;background:transparent;border:0;outline:none;resize:none;font-size:18px;font-weight:600;line-height:1.3;padding:6px 0">${A.esc(value)}</textarea></div></div>
+        <div class="form-foot" data-count></div>`,
+      onClose: () => { if (!done) resolve(null); },
     });
+    const input = s.el.querySelector('textarea');
+    const count = s.el.querySelector('[data-count]');
+    const fit = () => {
+      input.style.height = 'auto';
+      input.style.height = input.scrollHeight + 'px';
+      const n = input.value.trim().length;
+      count.textContent = `${n} caratteri`;
+      s.nav.querySelector('.r button').disabled = !n;
+    };
+    const ok = () => {
+      const v = input.value.replace(/\n/g, ' ').trim();
+      if (!v) return;
+      done = true;
+      s.close();
+      resolve(v);
+    };
+    input.addEventListener('input', fit);
+    input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); ok(); } });
+    setTimeout(() => { fit(); input.focus(); input.select(); }, 30);
+  });
+
+  /** Domanda di conferma (per eliminare). */
+  A.confirm = (title, text, action, danger = true) => new Promise((resolve) => {
+    let done = false;
+    const s = A.sheet({
+      title,
+      html: `<p>${A.esc(text)}</p><div class="btn-row" style="max-width:none;margin-top:8px">
+        <button class="gbtn glass interactive" data-x><span>Annulla</span></button>
+        <button class="gbtn glass interactive${danger ? '' : ' tinted'}" data-ok style="${danger ? 'color:#ff453a' : ''}"><span>${A.esc(action)}</span></button></div>`,
+      onClose: () => { if (!done) resolve(false); },
+    });
+    s.el.querySelector('[data-x]').onclick = s.close;
+    s.el.querySelector('[data-ok]').onclick = () => { done = true; s.close(); resolve(true); };
   });
 
   // MARK: - Barre trascinabili (avanzamento e volume)
@@ -222,6 +306,7 @@ window.A = window.A || {};
   A.setBar = (el, f) => {
     const p = Math.min(1, Math.max(0, f || 0)) * 100;
     el.querySelector('.fill').style.width = p + '%';
-    el.querySelector('.knob').style.left = p + '%';
+    const k = el.querySelector('.knob');
+    if (k) k.style.left = p + '%';
   };
 })();

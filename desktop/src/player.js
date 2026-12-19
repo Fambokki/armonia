@@ -26,6 +26,13 @@
     onTime(fn) { timeListeners.add(fn); return () => timeListeners.delete(fn); },
   };
 
+  // Punto di ascolto degli episodi (come PlaybackPositions su iPhone).
+  A.positions = {
+    get: (id) => { try { return parseFloat(localStorage.getItem('armonia.pos.' + id)) || 0; } catch { return 0; } },
+    set: (id, t) => { try { localStorage.setItem('armonia.pos.' + id, String(Math.floor(t))); } catch { /* si ignora */ } },
+    clear: (id) => { try { localStorage.removeItem('armonia.pos.' + id); } catch { /* si ignora */ } },
+  };
+
   const emit = () => { listeners.forEach((l) => l(P)); sendState(); saveSessionSoon(); };
 
   audio.volume = S.settings.volume;
@@ -58,6 +65,7 @@
   };
 
   P.startRadio = async (track) => {
+    if (!canRadio(track)) { P.play([track]); return; }
     P.play([track], 0, 'radio:' + track.id);
     try { appendFresh(await A.api('radio', track.id)); } catch { /* la radio è facoltativa */ }
   };
@@ -111,7 +119,7 @@
       load();
       return;
     }
-    if (S.settings.autoRadio && P.current) {
+    if (S.settings.autoRadio && canRadio(P.current)) {
       extendWithRadio(P.current).then((added) => {
         if (added && P.index + 1 < P.queue.length) { P.index++; load(); }
         else { audio.pause(); audio.currentTime = 0; emit(); }
@@ -209,10 +217,12 @@
     S.addRecent(t);
     emit();
     try {
-      const info = await A.api('stream', t.id, S.settings.quality);
+      const src = await sourceFor(t);
       if (token !== loadToken) return;
-      P.label = info.label;
-      audio.src = A.mediaUrl ? A.mediaUrl(info.url) : info.url;
+      P.label = src.label;
+      audio.src = src.url;
+      audio.playbackRate = isPodcast(t) ? (S.settings.speed || 1) : 1;
+      if (!seekTo && isPodcast(t)) seekTo = A.positions.get(t.id);
       if (seekTo > 0) audio.currentTime = seekTo;
       await audio.play();
       P.failures = 0;
@@ -222,8 +232,49 @@
         ? 'L\'audio di questo brano non si è caricato. Riprova tra poco o scegline un altro.'
         : A.errText(e));
     }
-    if (S.settings.autoRadio && S.settings.repeat === 'off' && P.index >= P.queue.length - 2) extendWithRadio(t);
+    if (canRadio(t) && S.settings.autoRadio && S.settings.repeat === 'off' && P.index >= P.queue.length - 2) extendWithRadio(t);
   }
+
+  const isPodcast = (t) => !!(t && (t.mediaURL || String(t.id).startsWith('pod-')));
+  const isLocal = (t) => !!(t && String(t.id).startsWith('local-'));
+  const canRadio = (t) => t && !isPodcast(t) && !isLocal(t);
+  P.isPodcast = isPodcast;
+  P.isLocal = isLocal;
+
+  /** Da dove prendere l'audio: file importato, brano scaricato, episodio o YouTube Music. */
+  async function sourceFor(t) {
+    const fileUrl = (f) => (A.fileUrl ? A.fileUrl(f) : f);
+    if (isLocal(t)) {
+      const l = S.localOf(t.id) || t;
+      if (!l.file) throw new Error('Il file di questo brano non c\'è più.');
+      return { url: fileUrl(l.file), label: (l.file.split('.').pop() || '').toUpperCase() + ' · file importato' };
+    }
+    const d = S.downloadOf(t.id);
+    if (d && d.file) return { url: fileUrl(d.file), label: (d.label ? d.label + ' · ' : '') + 'scaricato' };
+    if (isPodcast(t)) return { url: t.mediaURL, label: 'Podcast' };
+    const info = await A.api('stream', t.id, S.settings.quality);
+    return { url: A.mediaUrl ? A.mediaUrl(info.url) : info.url, label: info.label };
+  }
+
+  // MARK: - Podcast: salti, velocità, punto in cui si era arrivati
+
+  P.skip = (sec) => P.seek(P.time + sec);
+  P.setSpeed = (r) => {
+    S.setting('speed', r);
+    if (isPodcast(P.current)) audio.playbackRate = r;
+    emit();
+  };
+  Object.defineProperty(P, 'speed', { get: () => S.settings.speed || 1 });
+
+  /** Sposta un brano della coda (Modifica nella coda). */
+  P.moveQueue = (from, to) => {
+    if (from === to || from < 0 || from >= P.queue.length) return;
+    const cur = P.current;
+    const [t] = P.queue.splice(from, 1);
+    P.queue.splice(Math.max(0, Math.min(to, P.queue.length)), 0, t);
+    P.index = P.queue.indexOf(cur);
+    emit();
+  };
 
   function fail(msg) {
     P.loading = false;
@@ -241,7 +292,7 @@
   // Prepara il link del brano successivo, così parte senza attese.
   function prefetch() {
     const n = P.queue[P.index + 1];
-    if (n) A.api('stream', n.id, S.settings.quality).catch(() => {});
+    if (n && canRadio(n) && !S.downloadOf(n.id)) A.api('stream', n.id, S.settings.quality).catch(() => {});
   }
 
   let radioBusy = false;
@@ -274,9 +325,18 @@
   audio.addEventListener('pause', () => { P.playing = false; emit(); });
   audio.addEventListener('waiting', () => { P.loading = true; emit(); });
   audio.addEventListener('canplay', () => { if (P.loading && !audio.paused) { P.loading = false; emit(); } });
-  audio.addEventListener('timeupdate', () => { timeListeners.forEach((l) => l(P)); sendStateThrottled(); });
+  let lastPos = 0;
+  audio.addEventListener('timeupdate', () => {
+    timeListeners.forEach((l) => l(P));
+    sendStateThrottled();
+    // Episodi: si ricorda il punto ogni 10 secondi.
+    const t = P.current;
+    if (isPodcast(t) && Math.abs(audio.currentTime - lastPos) > 10) { lastPos = audio.currentTime; A.positions.set(t.id, audio.currentTime); }
+  });
   audio.addEventListener('durationchange', () => timeListeners.forEach((l) => l(P)));
   audio.addEventListener('ended', () => {
+    const t = P.current;
+    if (isPodcast(t) && A.podcasts) A.podcasts.setPlayed(t, true);
     if (S.settings.repeat === 'one') { audio.currentTime = 0; audio.play(); return; }
     P.next(true);
   });

@@ -2,6 +2,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod exportify;
+mod files;
 mod legacy;
 mod media;
 mod net;
@@ -32,11 +33,13 @@ fn main() {
             }
         }))
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_dialog::init())
         .manage(agents)
         // Audio e copertine passano da "media://": stessa app, nessun server locale.
-        .register_asynchronous_uri_scheme_protocol("media", move |_ctx, request, responder| {
+        .register_asynchronous_uri_scheme_protocol("media", move |ctx, request, responder| {
             let agents = agents_for_protocol.clone();
-            std::thread::spawn(move || responder.respond(stream::handle(request, &agents)));
+            let dir = ctx.app_handle().path().app_data_dir().ok();
+            std::thread::spawn(move || responder.respond(stream::handle(request, &agents, dir)));
         })
         .manage(updater::Updates::default())
         .invoke_handler(tauri::generate_handler![
@@ -48,6 +51,14 @@ fn main() {
             updater::update_install,
             exportify::exportify_open,
             legacy::legacy_library,
+            files::download,
+            files::cancel_download,
+            files::delete_file,
+            files::import_local,
+            files::storage_info,
+            files::fetch_text,
+            files::write_text,
+            files::read_text,
         ])
         .setup(move |app| {
             let media = if cfg!(windows) { "http://media.localhost" } else { "media://localhost" };

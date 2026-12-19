@@ -1,329 +1,331 @@
 'use strict';
-// Avvio dell'interfaccia: navigazione, libreria laterale, barra in alto, barra del player, scorciatoie.
+// Avvio: schede con la propria navigazione (come su iPhone), barra in alto, mini player,
+// player a tutto schermo, scorciatoie, finestra, aggiornamenti.
 (() => {
   const S = A.store;
   const P = A.player;
-  const esc = A.esc;
   const I = A.icon;
+  const esc = A.esc;
   const $ = (s) => document.querySelector(s);
+
   const WIN_ICONS = {
     min: '<svg viewBox="0 0 10 10" width="10" height="10"><path d="M0 5h10" stroke="currentColor" stroke-width="1"/></svg>',
     max: '<svg viewBox="0 0 10 10" width="10" height="10"><rect x=".5" y=".5" width="9" height="9" fill="none" stroke="currentColor" stroke-width="1"/></svg>',
     restore: '<svg viewBox="0 0 10 10" width="10" height="10"><path d="M2.5 2.5V.5h7v7h-2M.5 2.5h7v7h-7z" fill="none" stroke="currentColor" stroke-width="1"/></svg>',
     close: '<svg viewBox="0 0 10 10" width="10" height="10"><path d="M.5.5l9 9M9.5.5l-9 9" stroke="currentColor" stroke-width="1.1"/></svg>',
   };
-
-  // Icone fisse dell'interfaccia.
-  const fixed = { '[data-nav=back]': 'back', '[data-nav=forward]': 'forward', '[data-nav=home]': 'home', '[data-settings]': 'settings',
-    '[data-new-playlist]': 'plus', '[data-p=prev]': 'prev', '[data-p=next]': 'next', '[data-p=shuffle]': 'shuffle', '[data-queue]': 'queue', '[data-mark]': 'mark' };
-  for (const [sel, name] of Object.entries(fixed)) document.querySelector(sel).innerHTML = I(name);
   document.querySelectorAll('[data-icon]').forEach((el) => { el.outerHTML = I(el.dataset.icon); });
 
-  const app = $('.app');
   const scroller = $('.scroller');
-  const queuePanel = $('.queue-panel');
+  const topbar = $('.topbar');
 
-  // MARK: - Navigazione
+  // MARK: - Navigazione: ogni scheda ha la sua pila di pagine
 
-  const stack = [];
-  let pos = -1;
+  const ROOTS = { home: '#/home', podcast: '#/podcasts', library: '#/library', search: '#/search' };
+  const stacks = { home: [ROOTS.home], podcast: [ROOTS.podcast], library: [ROOTS.library], search: [ROOTS.search] };
+  let tab = 'home';
   const scrolls = new Map();
-  let currentHash = null;
-  let renderToken = 0;
+  let token = 0;
 
-  A.go = (hash) => { if (location.hash === hash) A.route(); else location.hash = hash; };
-  A.search = (q) => { q = (q || '').trim(); if (q) A.go('#/search/' + encodeURIComponent(q)); };
+  const top = () => stacks[tab][stacks[tab].length - 1];
+  A.currentRoute = top;
+  const legacy = (r) => r.replace(/^#\/liked$/, '#/list/liked').replace(/^#\/recents$/, '#/list/recents').replace(/^#\/playlist\//, '#/list/');
+  const keyOf = () => tab + ':' + stacks[tab].length + ':' + top();
 
-  window.addEventListener('hashchange', () => {
-    const h = location.hash || '#/home';
-    if (stack[pos - 1] === h) pos--;
-    else if (stack[pos + 1] === h) pos++;
-    else { stack.splice(pos + 1); stack.push(h); pos = stack.length - 1; }
-    A.route(true);
-  });
+  A.go = (route) => {
+    route = legacy(route);
+    if (route === top()) { A.route(); return; }
+    scrolls.set(keyOf(), scroller.scrollTop);
+    if (route.startsWith('#/search') && top().startsWith('#/search')) stacks[tab][stacks[tab].length - 1] = route;
+    else stacks[tab].push(route);
+    render(false);
+  };
+  A.replace = (route) => { stacks[tab][stacks[tab].length - 1] = legacy(route); render(false); };
+  A.back = () => {
+    if (stacks[tab].length <= 1) return;
+    scrolls.delete(keyOf());
+    stacks[tab].pop();
+    render(true);
+  };
+  A.tab = (name) => {
+    if (!stacks[name]) return;
+    if (name === tab) {
+      // Tocco sulla scheda già aperta: torna all'inizio (come su iPhone).
+      if (stacks[tab].length > 1) { stacks[tab] = [stacks[tab][0]]; render(false); }
+      else scroller.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+    scrolls.set(keyOf(), scroller.scrollTop);
+    tab = name;
+    render(true);
+  };
+  A.search = (q) => {
+    q = (q || '').trim();
+    if (!q) return;
+    if (tab !== 'search') { scrolls.set(keyOf(), scroller.scrollTop); tab = 'search'; }
+    stacks.search = ['#/search/' + encodeURIComponent(q)];
+    render(false);
+  };
+  A.route = () => render(true, true);
 
-  A.route = async (restoreScroll = false) => {
-    const hash = location.hash || '#/home';
-    if (currentHash) scrolls.set(currentHash, scroller.scrollTop);
-    const same = hash === currentHash;
-    const keep = same ? scroller.scrollTop : 0;
-    currentHash = hash;
-    const parts = hash.slice(2).split('/').map((x) => { try { return decodeURIComponent(x); } catch { return x; } });
+  async function render(restore, same = false) {
+    const route = top();
+    const keep = scroller.scrollTop;
+    const t = ++token;
+    document.querySelectorAll('[data-tab]').forEach((b) => b.classList.toggle('on', b.dataset.tab === tab));
+    const parts = route.slice(2).split('/').map((x) => { try { return decodeURIComponent(x); } catch { return x; } });
     const old = scroller.querySelector('.view');
     if (old && old._cleanup) old._cleanup();
-    if (!same) A.resetRegistry();
+    A.closeMenus();
+    A.resetRegistry();
     const view = A.h('<div class="view"></div>');
-    if (old) old.replaceWith(view); else scroller.appendChild(view);
+    old.replaceWith(view);
     if (!same) scroller.scrollTop = 0;
-    updateChrome(parts[0]);
-    const token = ++renderToken;
+    pageOpts = null;
     try {
       switch (parts[0]) {
         case 'search': await A.views.search(view, parts[1] || '', parts[2] || 'all'); break;
         case 'browse': await A.views.browse(view, parts[1], parts[2]); break;
-        case 'liked': await A.views.liked(view); break;
-        case 'recents': await A.views.recents(view); break;
-        case 'playlist': await A.views.playlist(view, parts[1]); break;
+        case 'list': await A.views.list(view, parts[1]); break;
+        case 'library': await A.views.library(view); break;
+        case 'podcasts': await A.views.podcasts(view); break;
+        case 'podcast': await A.views.podcast(view, parts[1]); break;
         default: await A.views.home(view);
       }
     } catch (e) { console.error(e); }
-    if (token !== renderToken) return;
+    if (t !== token) return;
     if (same) scroller.scrollTop = keep;
-    else if (restoreScroll && scrolls.has(hash)) scroller.scrollTop = scrolls.get(hash);
-  };
-
-  function updateChrome(name) {
-    $('[data-nav=back]').disabled = pos <= 0;
-    $('[data-nav=forward]').disabled = pos >= stack.length - 1;
-    $('[data-nav=home]').classList.toggle('active', name === 'home' || !name);
-    const input = $('.searchbox input');
-    if (name === 'search') {
-      const q = decodeURIComponent((location.hash.split('/')[2]) || '');
-      if (document.activeElement !== input) input.value = q;
-    }
-    renderSide();
+    else if (restore && scrolls.has(keyOf())) scroller.scrollTop = scrolls.get(keyOf());
+    syncTopbar();
   }
+
+  // MARK: - Barra in alto (pulsanti di vetro, titolo piccolo quando si scorre)
+
+  let pageOpts = null;
+  /** Le pagine dichiarano titolo e pulsanti: { title, left: [...], right: [...] } con { icon | text, title, action(btn) }. */
+  A.page = (opts) => {
+    pageOpts = opts;
+    const left = topbar.querySelector('.left');
+    const right = topbar.querySelector('.right');
+    left.innerHTML = '';
+    right.innerHTML = '';
+    if (stacks[tab].length > 1) {
+      const b = A.h(`<button class="circle-btn glass interactive" title="Indietro (Alt+←)" aria-label="Indietro">${I('chevronLeft')}</button>`);
+      b.onclick = () => A.back();
+      left.appendChild(b);
+    }
+    const make = (it) => {
+      const b = A.h(`<button class="circle-btn glass interactive${it.text ? ' text' : ''}" title="${esc(it.title || it.text || '')}" aria-label="${esc(it.title || it.text || '')}">${it.text ? `<span style="position:relative;${it.strong ? 'color:var(--tint)' : ''}">${esc(it.text)}</span>` : I(it.icon)}</button>`);
+      b.onclick = () => it.action(b);
+      return b;
+    };
+    (opts.left || []).forEach((it) => left.appendChild(make(it)));
+    (opts.right || []).forEach((it) => right.appendChild(make(it)));
+    if (updateReady) right.prepend(updatePill());
+    topbar.querySelector('.inline-title').textContent = opts.title || '';
+  };
+  const syncTopbar = () => topbar.classList.toggle('scrolled', scroller.scrollTop > 46);
+  scroller.addEventListener('scroll', syncTopbar, { passive: true });
 
   // Link interni ovunque nell'interfaccia.
   document.addEventListener('click', (e) => {
     const a = e.target.closest('[data-go]');
-    if (!a || e.target.closest('.play-fab, .more, .heart')) return;
+    if (!a || e.target.closest('.play, .more')) return;
+    if (a.closest('.np')) closePlayer();
     e.preventDefault();
     A.go(a.dataset.go);
   });
   A.bindItems(scroller);
-
-  // MARK: - Barra in alto
-
-  $('[data-nav=back]').onclick = () => history.back();
-  $('[data-nav=forward]').onclick = () => history.forward();
-  $('[data-nav=home]').onclick = () => A.go('#/home');
-  $('[data-settings]').onclick = () => A.openSettings();
+  document.querySelectorAll('[data-tab]').forEach((b) => { b.onclick = () => A.tab(b.dataset.tab); });
   window.addEventListener('mouseup', (e) => {
-    if (e.button === 3) { e.preventDefault(); history.back(); }
-    if (e.button === 4) { e.preventDefault(); history.forward(); }
+    if (e.button === 3) { e.preventDefault(); A.back(); }
   });
 
-  // Ricerca con suggerimenti
-  const box = $('.searchbox');
-  const input = box.querySelector('input');
-  let sugg = null, suggTimer = null, sel = -1, lastQ = '';
-  const closeSugg = () => { if (sugg) { sugg.remove(); sugg = null; } sel = -1; };
-  const showSugg = (list) => {
-    closeSugg();
-    if (!list.length || document.activeElement !== input) return;
-    sugg = A.h(`<div class="suggest" role="listbox">${list.map((s) => `<button role="option" data-s="${esc(s)}">${I('search')}<span>${esc(s)}</span></button>`).join('')}</div>`);
-    sugg.addEventListener('mousedown', (e) => {
-      const b = e.target.closest('button');
-      if (!b) return;
-      e.preventDefault();
-      input.value = b.dataset.s;
-      closeSugg();
-      A.search(b.dataset.s);
-      input.blur();
-    });
-    box.appendChild(sugg);
-  };
-  input.addEventListener('input', () => {
-    const q = input.value.trim();
-    clearTimeout(suggTimer);
-    if (!q) { closeSugg(); showSugg(S.data.searches.slice(0, 6)); return; }
-    suggTimer = setTimeout(async () => {
-      lastQ = q;
-      const list = await A.api('suggestions', q).catch(() => []);
-      if (lastQ === q) showSugg(list);
-    }, 160);
+  // MARK: - Mini player (sopra la barra delle schede)
+
+  const mini = $('.mini');
+  const miniToggle = mini.querySelector('[data-mini=toggle]');
+  const miniNext = mini.querySelector('[data-mini=next]');
+  const miniLine = mini.querySelector('.line i');
+  mini.addEventListener('click', (e) => {
+    if (e.target.closest('[data-mini=toggle]')) { P.toggle(); return; }
+    if (e.target.closest('[data-mini=next]')) { if (P.isPodcast(P.current)) P.skip(30); else P.next(); return; }
+    openPlayer();
   });
-  input.addEventListener('focus', () => { if (!input.value.trim()) showSugg(S.data.searches.slice(0, 6)); if (!location.hash.startsWith('#/search')) A.go('#/search'); });
-  input.addEventListener('blur', () => setTimeout(closeSugg, 120));
-  input.addEventListener('keydown', (e) => {
-    const btns = sugg ? [...sugg.querySelectorAll('button')] : [];
-    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-      if (!btns.length) return;
-      e.preventDefault();
-      sel = (sel + (e.key === 'ArrowDown' ? 1 : -1) + btns.length) % btns.length;
-      btns.forEach((b, i) => b.classList.toggle('sel', i === sel));
-      input.value = btns[sel].dataset.s;
-    } else if (e.key === 'Enter') {
-      closeSugg();
-      A.search(input.value);
-    } else if (e.key === 'Escape') {
-      closeSugg();
-      input.blur();
-    }
-  });
+  mini.addEventListener('contextmenu', (e) => { e.preventDefault(); if (P.current) A.trackMenu(P.current, e.clientX, e.clientY - 300); });
 
-  // MARK: - Libreria laterale
-
-  let sideFilter = 'all';
-  function renderSide() {
-    const list = $('.side-list');
-    const hash = location.hash || '#/home';
-    const rows = [];
-    const item = (go, coverHTML, name, meta) => `<div class="lib-item${hash === go ? ' active' : ''}${P.current && P.context === go ? ' playing' : ''}" data-go="${esc(go)}" title="${esc(name)}">
-      ${coverHTML}<div style="min-width:0"><div class="name">${esc(name)}</div><div class="meta">${meta}</div></div></div>`;
-    if (sideFilter !== 'mine') {
-      rows.push(item('#/liked', `<div class="cover liked-tile">${I('heartFill')}</div>`, 'Brani che ti piacciono', `Playlist • ${S.data.liked.length} brani`));
-      rows.push(item('#/recents', `<div class="cover recent-tile">${I('clock')}</div>`, 'Ascoltati di recente', `Cronologia • ${S.data.recents.length} brani`));
-    }
-    for (const p of S.data.playlists) {
-      const th = p.tracks[0] && p.tracks[0].thumbnail;
-      rows.push(item('#/playlist/' + p.id, A.coverHTML(th, '', 96), p.name, `Playlist • ${p.tracks.length} ${p.tracks.length === 1 ? 'brano' : 'brani'}`));
-    }
-    if (sideFilter === 'mine' && !S.data.playlists.length) {
-      rows.push('<div class="empty" style="padding:30px 12px"><div>Non hai ancora creato playlist.</div><button class="btn-white" data-new style="height:40px;padding:0 20px">Crea playlist</button><button class="btn-outline" data-import style="margin-top:12px">Importa da Spotify</button></div>');
-    }
-    list.innerHTML = rows.join('');
-    $('.side .chips').innerHTML = `<button class="chip${sideFilter === 'mine' ? ' on' : ''}" data-f="mine">Le mie playlist</button>`;
-  }
-  $('.side .chips').addEventListener('click', (e) => {
-    const b = e.target.closest('[data-f]');
-    if (!b) return;
-    sideFilter = sideFilter === b.dataset.f ? 'all' : b.dataset.f;
-    renderSide();
-  });
-  $('.side-list').addEventListener('click', (e) => {
-    if (e.target.closest('[data-new]')) A.newPlaylist();
-    if (e.target.closest('[data-import]')) A.openSpotifyImport();
-  });
-  $('.side-list').addEventListener('contextmenu', (e) => {
-    const el = e.target.closest('.lib-item');
-    if (!el) return;
-    e.preventDefault();
-    const go = el.dataset.go;
-    const key = go === '#/liked' ? 'liked' : go === '#/recents' ? 'recents' : go.split('/')[2];
-    const p = S.playlist(key);
-    const items = [
-      { label: 'Riproduci', icon: 'play', action: () => A.playLocal(key) },
-      { label: 'Riproduci in ordine casuale', icon: 'shuffle', action: () => A.playLocal(key, true) },
-    ];
-    if (p) items.push('sep', { label: 'Rinomina', icon: 'edit', action: () => A.renamePlaylistAsk(p) }, { label: 'Elimina', icon: 'trash', action: () => A.deletePlaylistAsk(p) });
-    A.menu(items, e.clientX, e.clientY);
-  });
-  $('[data-new-playlist]').onclick = (e) => {
-    const r = e.currentTarget.getBoundingClientRect();
-    A.menu([
-      { label: 'Crea playlist', icon: 'plus', action: () => A.newPlaylist() },
-      { label: 'Importa da Spotify', icon: 'addQueue', action: () => A.openSpotifyImport() },
-    ], r.left, r.bottom + 6);
-  };
-  $('[data-compact]').onclick = () => {
-    S.setting('sideCompact', !S.settings.sideCompact);
-    app.classList.toggle('compact-side', S.settings.sideCompact);
-  };
-  app.classList.toggle('compact-side', S.settings.sideCompact);
-
-  // MARK: - Pannello coda
-
-  A.toggleQueue = (open = !S.settings.queueOpen) => {
-    S.setting('queueOpen', open);
-    app.classList.toggle('with-queue', open);
-    $('[data-queue]').classList.toggle('on', open);
-    if (open) A.renderQueuePanel(queuePanel);
-  };
-  app.classList.toggle('with-queue', S.settings.queueOpen);
-  $('[data-queue]').classList.toggle('on', S.settings.queueOpen);
-
-  // MARK: - Barra del player
-
-  const nowEl = $('.now');
-  const playBtn = $('[data-p=toggle]');
-  const progBar = $('.progress .bar');
-  const volBar = $('.vol .bar');
-  const [elapsed, remaining] = $('.progress').querySelectorAll('span');
-  let dragging = false;
-
-  $('[data-p=prev]').onclick = () => P.prev();
-  $('[data-p=next]').onclick = () => P.next();
-  playBtn.onclick = () => P.toggle();
-  $('[data-p=shuffle]').onclick = () => P.toggleShuffle();
-  $('[data-p=repeat]').onclick = () => P.cycleRepeat();
-  $('[data-queue]').onclick = () => A.toggleQueue();
-  $('[data-mute]').onclick = () => P.toggleMute();
-
-  A.slider(progBar, {
-    onInput: (f) => { dragging = true; A.setBar(progBar, f); elapsed.textContent = A.fmt(f * (P.duration || 0)); },
-    onCommit: (f) => { dragging = false; P.seek(f * (P.duration || 0)); },
-  });
-  A.slider(volBar, { onInput: (f) => { P.setVolume(f); } });
-
-  let nowId = null;
-  function renderNow() {
+  let miniId = null;
+  function renderMini() {
     const t = P.current;
-    if ((t && t.id) === nowId && nowEl.childElementCount) { updateHeart(); return; }
-    nowId = t && t.id;
-    if (!t) { nowEl.innerHTML = ''; return; }
-    nowEl.innerHTML = `${A.coverHTML(t.thumbnail, '', 120)}<div class="txt"><div class="n" title="${esc(t.title)}">${esc(t.title)}</div>
-      <div class="a">${t.artistId ? `<a data-go="${esc(A.browseHash({ browseId: t.artistId, title: t.artist }))}">${esc(t.artist)}</a>` : esc(t.artist || '')}</div></div>
-      <button class="heart" title="Brani che ti piacciono"></button>`;
-    nowEl.querySelector('.cover').onclick = () => A.toggleQueue(true) || A.renderQueuePanel(queuePanel, 'now');
-    nowEl.querySelector('.n').onclick = () => { if (P.context && P.context.startsWith('#/')) A.go(P.context); };
-    nowEl.querySelector('.heart').onclick = () => S.toggleLike(P.current);
-    nowEl.oncontextmenu = (e) => { e.preventDefault(); A.trackMenu(P.current, e.clientX, e.clientY); };
-    updateHeart();
-  }
-  function updateHeart() {
-    const h = nowEl.querySelector('.heart');
-    if (!h || !P.current) return;
-    const on = S.isLiked(P.current.id);
-    h.classList.toggle('on', on);
-    h.innerHTML = I(on ? 'heartFill' : 'heart');
+    mini.hidden = !t;
+    if (!t) return;
+    if (t.id !== miniId) {
+      miniId = t.id;
+      mini.querySelector('img').src = A.art(t.thumbnail, 120) || 'data:,';
+      mini.querySelector('.t').textContent = t.title;
+      mini.querySelector('.s').textContent = t.artist || '';
+    }
+    miniToggle.innerHTML = P.loading ? '<div class="spinner small"></div>' : I(P.playing ? 'pause' : 'play');
+    miniNext.innerHTML = I(P.isPodcast(t) ? 'fwd30' : 'next');
   }
 
-  function renderControls() {
-    playBtn.innerHTML = P.loading && P.current ? '<div class="spinner"></div>' : I(P.playing ? 'pause' : 'play');
-    playBtn.title = P.playing ? 'Pausa' : 'Riproduci';
-    const sh = $('[data-p=shuffle]');
+  // MARK: - Player a tutto schermo (NowPlayingView)
+
+  const np = $('.np');
+  const npArt = np.querySelector('.art');
+  const npBg = np.querySelector('.bg img');
+  const seek = np.querySelector('.seek');
+  const vol = np.querySelector('.vol');
+  const [tNow, tLeft] = np.querySelectorAll('.times span');
+  let scrub = null;
+
+  const openPlayer = () => {
+    if (!P.current) return;
+    np.classList.add('open');
+    np.setAttribute('aria-hidden', 'false');
+    renderPlayer(true);
+  };
+  const closePlayer = () => {
+    np.classList.remove('open');
+    np.style.transform = '';
+    np.setAttribute('aria-hidden', 'true');
+  };
+  A.openPlayer = openPlayer;
+  A.closePlayer = closePlayer;
+
+  np.querySelector('[data-np=close]').innerHTML = I('chevronDown');
+  np.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-np]');
+    if (!b) return;
+    const t = P.current;
+    switch (b.dataset.np) {
+      case 'close': closePlayer(); break;
+      case 'toggle': P.toggle(); break;
+      case 'prev': if (P.isPodcast(t)) P.skip(-15); else P.prev(); break;
+      case 'next': if (P.isPodcast(t)) P.skip(30); else P.next(); break;
+      case 'shuffle': P.toggleShuffle(); break;
+      case 'repeat': P.cycleRepeat(); break;
+      case 'like': if (t) S.toggleLike(t); break;
+      case 'mute': P.toggleMute(); break;
+      case 'queue': A.openQueue(); break;
+      case 'speed': {
+        const r = b.getBoundingClientRect();
+        A.menu([0.75, 1, 1.25, 1.5, 1.75, 2].map((v) => ({ label: String(v).replace('.', ',') + '×', checked: Math.abs(P.speed - v) < 0.01, action: () => P.setSpeed(v) })), r.left, r.top - 290);
+        break;
+      }
+    }
+  });
+
+  A.slider(seek, {
+    onInput: (f) => { scrub = f * (P.duration || 0); renderTime(); },
+    onCommit: (f) => { P.seek(f * (P.duration || 0)); scrub = null; },
+  });
+  A.slider(vol, { onInput: (f) => P.setVolume(f) });
+
+  // Trascinando verso il basso il player scende con il mouse; oltre una soglia si chiude (come su iPhone).
+  (() => {
+    let y0 = null, dy = 0, t0 = 0;
+    np.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 || e.target.closest('button, .seek, .vol, a, .controls')) return;
+      y0 = e.clientY; dy = 0; t0 = performance.now();
+      np.setPointerCapture(e.pointerId);
+    });
+    np.addEventListener('pointermove', (e) => {
+      if (y0 == null) return;
+      dy = Math.max(0, e.clientY - y0);
+      if (dy > 6) { np.classList.add('dragging'); np.style.transform = `translateY(${dy}px)`; }
+    });
+    const end = () => {
+      if (y0 == null) return;
+      const fast = dy / Math.max(1, performance.now() - t0) > 0.8;
+      np.classList.remove('dragging');
+      y0 = null;
+      if (dy > 160 || (fast && dy > 40)) closePlayer(); else np.style.transform = '';
+    };
+    np.addEventListener('pointerup', end);
+    np.addEventListener('pointercancel', end);
+  })();
+
+  let npId = null;
+  function renderPlayer(force = false) {
+    const t = P.current;
+    if (!t) { closePlayer(); return; }
+    if (!np.classList.contains('open') && !force) return;
+    if (t.id !== npId) {
+      npId = t.id;
+      npArt.src = A.art(t.thumbnail, 1000) || 'data:,';
+      npBg.src = A.art(t.thumbnail, 200) || 'data:,';
+      np.querySelector('.info .t').textContent = t.title;
+      np.querySelector('.info .s').innerHTML = A.artistLink(t);
+    }
+    np.classList.toggle('paused', !P.playing && !P.loading);
+    const liked = S.isLiked(t.id);
+    const heart = np.querySelector('[data-np=like]');
+    heart.innerHTML = I(liked ? 'heartFill' : 'heart');
+    heart.classList.toggle('on', liked);
+    const pod = P.isPodcast(t);
+    np.querySelector('[data-np=toggle]').innerHTML = P.loading ? '<div class="spinner"></div>' : `<span style="position:relative;display:grid">${I(P.playing ? 'pause' : 'play')}</span>`;
+    np.querySelector('[data-np=prev]').innerHTML = pod ? `${I('back15')}<small>15</small>` : I('prev');
+    np.querySelector('[data-np=next]').innerHTML = pod ? `${I('fwd30')}<small>30</small>` : I('next');
+    const sh = np.querySelector('[data-np=shuffle]');
+    const rp = np.querySelector('[data-np=repeat]');
+    sh.style.visibility = rp.style.visibility = pod ? 'hidden' : 'visible';
+    sh.innerHTML = I('shuffle');
     sh.classList.toggle('on', S.settings.shuffle);
-    sh.title = S.settings.shuffle ? 'Disattiva riproduzione casuale' : 'Attiva riproduzione casuale';
-    const rp = $('[data-p=repeat]');
-    rp.classList.toggle('on', S.settings.repeat !== 'off');
     rp.innerHTML = I(S.settings.repeat === 'one' ? 'repeatOne' : 'repeat');
-    rp.title = { off: 'Attiva ripetizione', all: 'Ripeti un brano', one: 'Disattiva ripetizione' }[S.settings.repeat];
-    const q = $('.quality');
-    q.textContent = P.error ? 'Errore' : P.label || '';
-    q.style.visibility = P.current && (P.label || P.error) ? 'visible' : 'hidden';
-    q.title = P.error || 'Formato audio in riproduzione';
+    rp.classList.toggle('on', S.settings.repeat !== 'off');
+    const q = np.querySelector('.quality');
+    q.hidden = !P.label;
+    q.querySelector('span').textContent = P.label || '';
+    const err = np.querySelector('.err');
+    err.hidden = !P.error;
+    err.textContent = P.error || '';
+    const speed = np.querySelector('[data-np=speed]');
+    speed.hidden = !pod;
+    speed.querySelector('span').textContent = String(P.speed).replace('.', ',') + '×';
+    np.querySelector('[data-np=queue]').innerHTML = I('queue');
     const v = P.volume;
-    $('[data-mute]').innerHTML = I(v === 0 ? 'mute' : v < 0.5 ? 'volumeLow' : 'volume');
-    A.setBar(volBar, v);
+    np.querySelector('[data-np=mute]').innerHTML = I(v === 0 ? 'mute' : v < 0.5 ? 'volumeLow' : 'volume');
+    A.setBar(vol, v);
+    renderTime();
   }
 
   function renderTime() {
-    if (dragging) return;
     const d = P.duration || 0;
-    const t = P.time || P.pendingSeek || 0;
-    A.setBar(progBar, d ? t / d : 0);
-    elapsed.textContent = A.fmt(t);
-    remaining.textContent = A.fmt(d);
+    const t = scrub != null ? scrub : (P.time || P.pendingSeek || 0);
+    const f = d ? Math.min(1, t / d) : 0;
+    miniLine.style.width = f * 100 + '%';
+    if (!np.classList.contains('open')) return;
+    seek.querySelector('.fill').style.width = f * 100 + '%';
+    tNow.textContent = A.fmt(t);
+    tLeft.textContent = d ? '-' + A.fmt(d - t) : ((P.current && P.current.duration) || '');
   }
 
-  let lastQueueSig = '';
   P.on(() => {
-    renderNow();
-    renderControls();
-    renderTime();
+    renderMini();
+    renderPlayer();
     A.refreshPlaying();
-    document.querySelectorAll('.lib-item').forEach((el) => el.classList.toggle('playing', !!P.current && P.context === el.dataset.go));
-    const sig = [P.index, P.queue.length, P.current && P.current.id, P.label, P.queue[P.index + 1] && P.queue[P.index + 1].id].join('|');
-    if (S.settings.queueOpen && sig !== lastQueueSig) { lastQueueSig = sig; A.renderQueuePanel(queuePanel); }
   });
   P.onTime(renderTime);
 
   S.on((what) => {
-    if (what === 'playlists') renderSide();
     if (what === 'liked') {
-      renderSide();
-      updateHeart();
-      document.querySelectorAll('.trow[data-id]').forEach((r) => {
-        const h = r.querySelector('.heart');
-        const on = S.isLiked(r.dataset.id);
-        if (h && h.classList.contains('on') !== on) { h.classList.toggle('on', on); h.innerHTML = I(on ? 'heartFill' : 'heart'); }
-      });
-      if (location.hash === '#/liked') A.route();
+      renderPlayer();
+      if (top() === '#/list/liked' || top() === '#/library' || top() === '#/home') A.route();
     }
-    if (what === 'recents' && location.hash === '#/recents') A.route();
-    if (what === 'settings') renderControls();
+    if (what === 'settings') renderPlayer();
+    if ((what === 'downloads' || what === 'locals') && (top().startsWith('#/list/') || top() === '#/library')) A.route();
+    if (what === 'playlists' && top() === '#/library') A.route();
+  });
+  // Avanzamento dei download nelle righe senza ridisegnare la pagina.
+  A.downloads.on(() => {
+    document.querySelectorAll('.trk[data-id], .ep[data-id]').forEach((row) => {
+      const dl = row.querySelector('.dl');
+      const html = A.dlBadge({ id: row.dataset.id });
+      if (dl && dl.outerHTML === html) return;
+      if (dl) dl.outerHTML = html || '<span></span>';
+      else if (html) { const more = row.querySelector('.more'); if (more) more.insertAdjacentHTML('beforebegin', html); }
+    });
   });
 
   // MARK: - Scorciatoie da tastiera
@@ -331,42 +333,27 @@
   document.addEventListener('keydown', (e) => {
     const typing = e.target.closest('input, textarea, [contenteditable]');
     const ctrl = e.ctrlKey || e.metaKey;
-    if (ctrl && (e.key === 'l' || e.key === 'k' || e.key === 'f')) { e.preventDefault(); input.focus(); input.select(); return; }
-    if (e.altKey && e.key === 'ArrowLeft') { e.preventDefault(); history.back(); return; }
-    if (e.altKey && e.key === 'ArrowRight') { e.preventDefault(); history.forward(); return; }
-    if (typing || document.querySelector('.modal-bg')) return;
+    if (ctrl && (e.key === 'k' || e.key === 'f' || e.key === 'l')) { e.preventDefault(); A.tab('search'); setTimeout(() => { const i = document.querySelector('.view .search-field input'); if (i) { i.focus(); i.select(); } }, 50); return; }
+    if (e.altKey && e.key === 'ArrowLeft') { e.preventDefault(); A.back(); return; }
+    if (e.key === 'Escape' && np.classList.contains('open') && !document.querySelector('.sheet-bg, .menu')) { closePlayer(); return; }
+    if (typing || document.querySelector('.sheet-bg')) return;
     if (e.code === 'Space') { e.preventDefault(); P.toggle(); }
     else if (ctrl && e.key === 'ArrowRight') { e.preventDefault(); P.next(); }
     else if (ctrl && e.key === 'ArrowLeft') { e.preventDefault(); P.prev(); }
     else if (ctrl && e.key === 'ArrowUp') { e.preventDefault(); P.setVolume(P.volume + 0.1); }
     else if (ctrl && e.key === 'ArrowDown') { e.preventDefault(); P.setVolume(P.volume - 0.1); }
-    else if (e.shiftKey && e.key === 'ArrowRight') { P.seek(P.time + 10); }
-    else if (e.shiftKey && e.key === 'ArrowLeft') { P.seek(P.time - 10); }
+    else if (e.shiftKey && e.key === 'ArrowRight') P.seek(P.time + 10);
+    else if (e.shiftKey && e.key === 'ArrowLeft') P.seek(P.time - 10);
     else if (ctrl && e.key === 's') { e.preventDefault(); P.toggleShuffle(); }
     else if (ctrl && e.key === 'r') { e.preventDefault(); P.cycleRepeat(); }
     else if (ctrl && e.key === 'n') { e.preventDefault(); A.newPlaylist(); }
     else if (ctrl && e.key === 'i') { e.preventDefault(); A.openSpotifyImport(); }
     else if (ctrl && e.key === ',') { e.preventDefault(); A.openSettings(); }
+    else if (ctrl && e.key === '1') { e.preventDefault(); A.tab('home'); }
+    else if (ctrl && e.key === '2') { e.preventDefault(); A.tab('podcast'); }
+    else if (ctrl && e.key === '3') { e.preventDefault(); A.tab('library'); }
+    else if (e.key === 'Enter' && P.current && !np.classList.contains('open') && e.target === document.body) openPlayer();
   });
-
-  // MARK: - Aggiornamenti
-
-  const pill = $('.update-pill');
-  pill.onclick = () => window.armonia && window.armonia.installUpdate();
-  if (window.armonia) {
-    window.armonia.onUpdate((u) => {
-      const label = document.querySelector('[data-upd]');
-      const msg = {
-        checking: 'Ricerca in corso…',
-        downloading: `Download della versione ${u.version || 'nuova'}… ${u.percent ? Math.round(u.percent) + '%' : ''}`,
-        none: 'Hai già l\'ultima versione.',
-        ready: `Versione ${u.version || 'nuova'} pronta: riavvia per installarla.`,
-        error: 'Non è stato possibile controllare gli aggiornamenti. Riprova più tardi.',
-      }[u.state];
-      if (label && msg) label.textContent = msg;
-      if (u.state === 'ready') { pill.hidden = false; pill.textContent = 'Riavvia per aggiornare'; }
-    });
-  }
 
   // MARK: - Finestra (barra del titolo disegnata dall'app)
 
@@ -377,7 +364,6 @@
       const on = await wc.isMaximized().catch(() => false);
       maxBtn.innerHTML = on ? WIN_ICONS.restore : WIN_ICONS.max;
       maxBtn.title = on ? 'Ripristina' : 'Ingrandisci';
-      app.classList.toggle('maximized', on);
     };
     $('[data-win=min]').innerHTML = WIN_ICONS.min;
     $('[data-win=close]').innerHTML = WIN_ICONS.close;
@@ -400,13 +386,39 @@
   });
   document.addEventListener('wheel', (e) => { if (e.ctrlKey) e.preventDefault(); }, { passive: false });
 
+  // MARK: - Aggiornamenti
+
+  let updateReady = null;
+  const updatePill = () => {
+    const b = A.h(`<button class="update-pill glass tinted interactive"><span>Riavvia per aggiornare</span></button>`);
+    b.onclick = () => window.armonia && window.armonia.installUpdate();
+    return b;
+  };
+  if (window.armonia) {
+    window.armonia.onUpdate((u) => {
+      const label = document.querySelector('[data-upd]');
+      const msg = {
+        checking: 'Ricerca in corso…',
+        downloading: `Download della versione ${u.version || 'nuova'}… ${u.percent ? Math.round(u.percent) + '%' : ''}`,
+        none: 'Hai già l\'ultima versione.',
+        ready: `Versione ${u.version || 'nuova'} pronta: riavvia per installarla.`,
+        error: 'Non è stato possibile controllare gli aggiornamenti. Riprova più tardi.',
+      }[u.state];
+      if (label && msg) label.textContent = msg;
+      if (u.state === 'ready' && !updateReady) {
+        updateReady = u.version || true;
+        topbar.querySelector('.right').prepend(updatePill());
+      }
+    });
+  }
+
   // MARK: - Libreria della versione precedente (solo al primo avvio)
 
   async function importLegacy() {
     try {
       if (localStorage.getItem('armonia.migrated')) return;
       localStorage.setItem('armonia.migrated', '1');
-      if (S.data.liked.length || S.data.playlists.length || !window.armonia.legacyLibrary) return;
+      if (S.data.liked.length || S.data.playlists.length || !window.armonia || !window.armonia.legacyLibrary) return;
       const old = await window.armonia.legacyLibrary();
       if (!old || !old.library) return;
       localStorage.setItem('armonia.library.v1', old.library);
@@ -418,19 +430,13 @@
   importLegacy();
   if (localStorage.getItem('armonia.migratedToast')) {
     localStorage.removeItem('armonia.migratedToast');
-    setTimeout(() => A.toast('Brani che ti piacciono, playlist e cronologia sono stati trasferiti dalla versione precedente'), 800);
+    setTimeout(() => A.toast('Preferiti, playlist e cronologia sono stati trasferiti dalla versione precedente'), 800);
   }
 
   // MARK: - Avvio
 
+  A.applyIcon(S.settings.appIcon);
   P.restore();
-  renderNow();
-  renderControls();
-  renderTime();
-  if (S.settings.queueOpen) A.renderQueuePanel(queuePanel);
-  const start = location.hash || '#/home';
-  stack.push(start);
-  pos = 0;
-  if (!location.hash) history.replaceState(null, '', '#/home');
-  A.route();
+  renderMini();
+  render(false);
 })();
