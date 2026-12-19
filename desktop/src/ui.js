@@ -17,6 +17,10 @@ window.A = window.A || {};
     shuffle: '<path d="M17 3.6 21.4 7 17 10.4V8h-1.4c-1.2 0-2.3.6-3 1.6l-1 1.5-1.2-1.7 1-1.4A5.6 5.6 0 0 1 15.6 6H17V3.6ZM2 6h2.4c1.8 0 3.5.9 4.6 2.4l3.6 5.1c.7 1 1.8 1.5 3 1.5H17v-2.4L21.4 16 17 19.4V17h-1.4a5.6 5.6 0 0 1-4.6-2.4L7.4 9.5A3.6 3.6 0 0 0 4.4 8H2V6Zm6.9 8.8 1.2 1.7-.5.7A5.6 5.6 0 0 1 5 19.6H2v-2h3c1.2 0 2.3-.6 3-1.6l.9-1.2Z"/>',
     repeat: '<path d="M7 5h10a4 4 0 0 1 4 4v3h-2V9a2 2 0 0 0-2-2H7v2.4L3.6 6 7 2.6V5Zm10 14H7a4 4 0 0 1-4-4v-3h2v3a2 2 0 0 0 2 2h10v-2.4l3.4 3.4-3.4 3.4V19Z"/>',
     repeatOne: '<path d="M7 5h10a4 4 0 0 1 4 4v3h-2V9a2 2 0 0 0-2-2H7v2.4L3.6 6 7 2.6V5Zm10 14H7a4 4 0 0 1-4-4v-3h2v3a2 2 0 0 0 2 2h10v-2.4l3.4 3.4-3.4 3.4V19ZM11 10l1.8-1H14v6h-1.8v-3.9l-1.2.7V10Z"/>',
+    quote: '<path d="M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-6.6L8 21.4V18H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Zm0 2v10h5v1.6L12 16h7V6H5Zm2.5 7.5c0-1.9.9-3.4 2.6-4.1l.5 1c-.8.4-1.2 1-1.3 1.6h1.2v1.5H7.5Zm4.5 0c0-1.9.9-3.4 2.6-4.1l.5 1c-.8.4-1.2 1-1.3 1.6h1.2v1.5H12Z"/>',
+    quoteFill: '<path d="M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-6.6L8 21.4V18H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Zm2.5 9.5h3V12H9.3c.1-.6.5-1.2 1.3-1.6l-.5-1c-1.7.7-2.6 2.2-2.6 4.1Zm4.5 0h3V12h-1.2c.1-.6.5-1.2 1.3-1.6l-.5-1c-1.7.7-2.6 2.2-2.6 4.1Z"/>',
+    moon: '<path d="M10.2 3.1a7 7 0 0 0 9.6 9.6A8.5 8.5 0 1 1 10.2 3.1Zm-2.3 3a6.5 6.5 0 1 0 9.1 9.2A9 9 0 0 1 7.9 6.1ZM15 3h5v1.5l-3 3.5h3V9.5h-5V8l3-3.5h-3V3Z"/>',
+    folder: '<path d="M3 5a2 2 0 0 1 2-2h4.6l2 2H19a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5Zm2 0v13h14V7h-8.2l-2-2H5Z"/>',
     queue: '<path d="M3 5h12v2H3V5Zm0 6h12v2H3v-2Zm0 6h8v2H3v-2Zm14-2.5V5h4v2h-2v9.5a2.5 2.5 0 1 1-2-2.45Z"/>',
     nowplaying: '<path d="M4 3h16a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Zm1 2v14h14V5H5Zm7 2.5a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9Zm0 2a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5Z"/>',
     volume: '<path d="M11 4.6v14.8a.6.6 0 0 1-1 .4L5.6 16H3a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1h2.6L10 4.2a.6.6 0 0 1 1 .4Zm4.3 2.6a6.5 6.5 0 0 1 0 9.6l-1.4-1.4a4.5 4.5 0 0 0 0-6.8l1.4-1.4Zm2.9-2.9a10.5 10.5 0 0 1 0 15.4l-1.4-1.4a8.5 8.5 0 0 0 0-12.6l1.4-1.4Z"/>',
@@ -82,6 +86,7 @@ window.A = window.A || {};
   /** Copertina alla dimensione giusta (le immagini di Google accettano la misura nell'indirizzo). */
   A.art = (url, size = 300) => {
     if (!url) return '';
+    if (url.startsWith('covers/')) return A.fileUrl ? A.fileUrl(url) : url;   // copertina letta da un file audio
     let u = url;
     if (u.startsWith('//')) u = 'https:' + u;
     u = u.replace(/=w\d+-h\d+[^&?#]*/, `=w${size}-h${size}-l90-rj`)
@@ -89,7 +94,7 @@ window.A = window.A || {};
     return u;
   };
   // Solo per leggere i colori: passa dall'app, che aggiunge il permesso CORS.
-  const artForCanvas = (url) => (A.canvasUrl ? A.canvasUrl(A.art(url, 60)) : A.art(url, 60));
+  const artForCanvas = (url) => (url.startsWith('covers/') ? A.art(url) : A.canvasUrl ? A.canvasUrl(A.art(url, 60)) : A.art(url, 60));
 
   /** Testo leggibile di un errore arrivato dal motore (toglie il prefisso tecnico di Electron). */
   A.errText = (e) => String((e && e.message) || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');

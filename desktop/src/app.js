@@ -208,6 +208,17 @@
       case 'like': if (t) S.toggleLike(t); break;
       case 'mute': P.toggleMute(); break;
       case 'queue': A.openQueue(); break;
+      case 'lyrics': toggleLyrics(); break;
+      case 'sleep': {
+        const r = b.getBoundingClientRect();
+        const cur = P.sleep;
+        const items = [];
+        if (cur.on) items.push({ label: 'Spegni il timer', danger: true, action: () => P.setSleep(null) });
+        items.push({ label: 'Alla fine del brano', checked: cur.atTrackEnd, action: () => P.setSleep('track') });
+        for (const m of [5, 10, 15, 30, 45, 60, 90]) items.push({ label: m < 60 ? `${m} minuti` : m === 60 ? '1 ora' : '1 ora e 30', action: () => P.setSleep(m) });
+        A.menu(items, r.left - 60, r.top - (items.length * 36 + 24));
+        break;
+      }
       case 'speed': {
         const r = b.getBoundingClientRect();
         A.menu([0.75, 1, 1.25, 1.5, 1.75, 2].map((v) => ({ label: String(v).replace('.', ',') + '×', checked: Math.abs(P.speed - v) < 0.01, action: () => P.setSpeed(v) })), r.left, r.top - 290);
@@ -245,6 +256,80 @@
     np.addEventListener('pointerup', end);
     np.addEventListener('pointercancel', end);
   })();
+
+  // MARK: - Testo del brano (LRCLIB), al posto della copertina
+
+  const lyr = np.querySelector('.lyrics');
+  let lyricsOn = (() => { try { return localStorage.getItem('armonia.lyrics') === '1'; } catch { return false; } })();
+  let lyrId = null, lyrData = null, lyrCur = -1, lyrUserScroll = 0;
+
+  function toggleLyrics() {
+    lyricsOn = !lyricsOn;
+    try { localStorage.setItem('armonia.lyrics', lyricsOn ? '1' : '0'); } catch { /* si ignora */ }
+    renderPlayer(true);
+  }
+  A.toggleLyrics = toggleLyrics;
+
+  const lyrMsg = (icon, title, sub, retry) => {
+    lyr.className = 'lyrics';
+    lyr.innerHTML = `<div class="msg"><span class="ic">${I(icon)}</span><b>${esc(title)}</b><span>${esc(sub)}</span>${retry ? '<button data-retry>Riprova</button>' : ''}</div>`;
+  };
+
+  async function loadLyrics(t) {
+    lyrId = t.id; lyrData = null; lyrCur = -1;
+    lyr.className = 'lyrics';
+    lyr.innerHTML = '<div class="msg"><div class="spinner"></div></div>';
+    try {
+      const l = await A.lyrics(t, P.duration);
+      if (lyrId !== t.id) return;
+      lyrData = l;
+      if (!l) return lyrMsg('quote', 'Testo non disponibile', 'LRCLIB non ha il testo di questo brano.');
+      if (l.instrumental) return lyrMsg('note', 'Brano strumentale', 'Questo brano non ha testo.');
+      lyr.className = 'lyrics' + (l.synced ? '' : ' plain');
+      lyr.innerHTML = l.lines.map((x, i) => `<p class="ln" data-i="${i}">${esc(x.text) || '♪'}</p>`).join('');
+      lyr.scrollTop = 0;
+      syncLyrics(true);
+    } catch {
+      if (lyrId !== t.id) return;
+      lyrId = null;
+      lyrMsg('quote', 'Testo non caricato', 'Controlla la connessione.', true);
+    }
+  }
+
+  lyr.addEventListener('click', (e) => {
+    if (e.target.closest('[data-retry]')) { if (P.current) loadLyrics(P.current); return; }
+    const ln = e.target.closest('.ln');
+    if (!ln || !lyrData || !lyrData.synced) return;
+    const x = lyrData.lines[+ln.dataset.i];
+    if (x && x.time != null) { P.seek(x.time); lyrUserScroll = 0; }
+  });
+  // Se l'utente scorre a mano, per qualche secondo il testo non torna da solo alla riga attuale.
+  lyr.addEventListener('wheel', () => { lyrUserScroll = performance.now(); }, { passive: true });
+
+  function syncLyrics(jump = false) {
+    if (!lyricsOn || lyr.hidden || !lyrData || !lyrData.synced) return;
+    const t = (P.time || 0) + 0.25;
+    let i = -1;
+    for (let k = 0; k < lyrData.lines.length; k++) { if (lyrData.lines[k].time <= t) i = k; else break; }
+    if (i === lyrCur && !jump) return;
+    const prev = lyr.querySelector('.ln.on');
+    if (prev) prev.classList.remove('on');
+    lyrCur = i;
+    const el = i >= 0 ? lyr.children[i] : null;
+    if (el) el.classList.add('on');
+    if (performance.now() - lyrUserScroll < 4000) return;
+    const top = el ? el.offsetTop - lyr.clientHeight * 0.3 : 0;
+    lyr.scrollTo({ top: Math.max(0, top), behavior: jump ? 'auto' : 'smooth' });
+  }
+
+  function renderSleep() {
+    const b = np.querySelector('[data-np=sleep]');
+    const sl = P.sleep;
+    b.classList.toggle('on', sl.on);
+    b.querySelector('.left').textContent = sl.remaining ? A.fmt(Math.ceil(sl.remaining)) : '';
+  }
+  np.querySelector('[data-np=sleep] .ic').innerHTML = I('moon');
+  setInterval(() => { if (np.classList.contains('open') && P.sleep.remaining) renderSleep(); }, 1000);
 
   let npId = null;
   function renderPlayer(force = false) {
@@ -284,6 +369,15 @@
     speed.hidden = !pod;
     speed.querySelector('span').textContent = String(P.speed).replace('.', ',') + '×';
     np.querySelector('[data-np=queue]').innerHTML = I('queue');
+    const showLyr = lyricsOn && !pod;
+    const lb = np.querySelector('[data-np=lyrics]');
+    lb.hidden = pod;
+    lb.innerHTML = I(showLyr ? 'quoteFill' : 'quote');
+    lb.classList.toggle('on', showLyr);
+    npArt.hidden = showLyr;
+    lyr.hidden = !showLyr;
+    if (showLyr && lyrId !== t.id) loadLyrics(t);
+    renderSleep();
     const v = P.volume;
     np.querySelector('[data-np=mute]').innerHTML = I(v === 0 ? 'mute' : v < 0.5 ? 'volumeLow' : 'volume');
     A.setBar(vol, v);
@@ -299,6 +393,7 @@
     seek.querySelector('.fill').style.width = f * 100 + '%';
     tNow.textContent = A.fmt(t);
     tLeft.textContent = d ? '-' + A.fmt(d - t) : ((P.current && P.current.duration) || '');
+    syncLyrics();
   }
 
   P.on(() => {
@@ -352,6 +447,7 @@
     else if (ctrl && e.key === '1') { e.preventDefault(); A.tab('home'); }
     else if (ctrl && e.key === '2') { e.preventDefault(); A.tab('podcast'); }
     else if (ctrl && e.key === '3') { e.preventDefault(); A.tab('library'); }
+    else if (!ctrl && (e.key === 'l' || e.key === 'L') && np.classList.contains('open')) toggleLyrics();
     else if (e.key === 'Enter' && P.current && !np.classList.contains('open') && e.target === document.body) openPlayer();
   });
 

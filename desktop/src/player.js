@@ -35,7 +35,10 @@
 
   const emit = () => { listeners.forEach((l) => l(P)); sendState(); saveSessionSoon(); };
 
-  audio.volume = S.settings.volume;
+  // Volume scelto dall'utente × sfumature (dissolvenza tra i brani, timer di spegnimento).
+  let gain = 1;
+  const applyVolume = () => { audio.volume = Math.max(0, Math.min(1, S.settings.volume * gain)); };
+  applyVolume();
 
   // MARK: - Comandi
 
@@ -168,13 +171,13 @@
   };
 
   P.setVolume = (v) => {
-    audio.volume = Math.max(0, Math.min(1, v));
+    S.setting('volume', Math.max(0, Math.min(1, v)));
     audio.muted = false;
-    S.setting('volume', audio.volume);
+    applyVolume();
     emit();
   };
   P.toggleMute = () => { audio.muted = !audio.muted; emit(); };
-  Object.defineProperty(P, 'volume', { get: () => (audio.muted ? 0 : audio.volume) });
+  Object.defineProperty(P, 'volume', { get: () => (audio.muted ? 0 : S.settings.volume) });
 
   P.toggleShuffle = () => {
     const on = !S.settings.shuffle;
@@ -207,6 +210,11 @@
     const t = P.current;
     if (!t) return;
     const token = ++loadToken;
+    fadeInArmed = pendingFadeIn && S.settings.crossfade > 0 && !isPodcast(t);
+    pendingFadeIn = false;
+    fadeInStart = 0;
+    gain = fadeInArmed ? 0 : 1;
+    applyVolume();
     audio.pause();
     audio.removeAttribute('src');
     P.loading = true;
@@ -321,7 +329,11 @@
 
   // MARK: - Eventi dell'audio
 
-  audio.addEventListener('playing', () => { P.loading = false; P.playing = true; emit(); prefetch(); });
+  audio.addEventListener('playing', () => {
+    P.loading = false; P.playing = true;
+    if (fadeInArmed) { fadeInArmed = false; fadeInStart = performance.now(); }
+    emit(); prefetch();
+  });
   audio.addEventListener('pause', () => { P.playing = false; emit(); });
   audio.addEventListener('waiting', () => { P.loading = true; emit(); });
   audio.addEventListener('canplay', () => { if (P.loading && !audio.paused) { P.loading = false; emit(); } });
@@ -337,13 +349,55 @@
   audio.addEventListener('ended', () => {
     const t = P.current;
     if (isPodcast(t) && A.podcasts) A.podcasts.setPlayed(t, true);
+    if (sleep.atTrackEnd) { P.setSleep(null); audio.currentTime = 0; emit(); A.toast('Timer di spegnimento: riproduzione fermata'); return; }
     if (S.settings.repeat === 'one') { audio.currentTime = 0; audio.play(); return; }
+    pendingFadeIn = true;
     P.next(true);
   });
   audio.addEventListener('error', () => {
     if (!audio.src || !P.current) return;
     fail('Riproduzione interrotta: il collegamento all\'audio non è più valido. Riprova.');
   });
+
+  // MARK: - Dissolvenza tra i brani e timer di spegnimento
+
+  let pendingFadeIn = false, fadeInArmed = false, fadeInStart = 0;
+  const sleep = { end: 0, atTrackEnd: false };
+
+  /** Timer di spegnimento: minuti, 'track' (fine del brano) oppure null per spegnerlo. */
+  P.setSleep = (v) => {
+    sleep.end = typeof v === 'number' ? Date.now() + v * 60000 : 0;
+    sleep.atTrackEnd = v === 'track';
+    emit();
+  };
+  Object.defineProperty(P, 'sleep', { get: () => ({ remaining: sleep.end ? Math.max(0, (sleep.end - Date.now()) / 1000) : 0, atTrackEnd: sleep.atTrackEnd, on: !!sleep.end || sleep.atTrackEnd }) });
+
+  setInterval(() => {
+    let g = fadeInArmed ? 0 : 1;
+    const fade = S.settings.crossfade || 0;
+    const t = P.current;
+    if (fade > 0 && t && !isPodcast(t) && P.playing) {
+      const d = audio.duration;
+      if (S.settings.repeat !== 'one' && !sleep.atTrackEnd && isFinite(d) && d > fade * 3) {
+        const left = d - audio.currentTime;
+        if (left < fade) g *= Math.max(0, left / fade);
+      }
+      if (fadeInStart) {
+        const e = (performance.now() - fadeInStart) / 1000;
+        if (e < fade) g *= e / fade; else fadeInStart = 0;
+      }
+    } else if (!fadeInArmed) fadeInStart = 0;
+    if (sleep.end) {
+      const left = (sleep.end - Date.now()) / 1000;
+      if (left <= 0) {
+        sleep.end = 0;
+        audio.pause();
+        A.toast('Timer di spegnimento: riproduzione fermata');
+        emit();
+      } else if (left < 8) g *= left / 8;
+    }
+    if (Math.abs(g - gain) > 0.001) { gain = g; applyVolume(); }
+  }, 100);
 
   // MARK: - Sistema: tasti multimediali, controlli di Windows, barra delle applicazioni
 

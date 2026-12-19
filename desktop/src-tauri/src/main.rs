@@ -59,6 +59,9 @@ fn main() {
             files::fetch_text,
             files::write_text,
             files::read_text,
+            files::music_folder_get,
+            files::music_folder_set,
+            files::music_scan,
         ])
         .setup(move |app| {
             let media = if cfg!(windows) { "http://media.localhost" } else { "media://localhost" };
@@ -78,6 +81,7 @@ fn main() {
                 .additional_browser_args(BROWSER_ARGS)
                 .disable_drag_drop_handler()
                 .build()?;
+            files::load_music_dir(app.handle());
             media::init(&win);
             updater::start(app.handle().clone());
             Ok(())

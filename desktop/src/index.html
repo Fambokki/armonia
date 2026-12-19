@@ -38,6 +38,7 @@
       <div class="body">
         <div class="stack">
           <img class="art" alt="">
+          <div class="lyrics" hidden aria-label="Testo del brano"></div>
           <div class="info">
             <div class="meta"><div class="t"></div><div class="s"></div></div>
             <button class="heart" data-np="like" aria-label="Preferiti"></button>
@@ -59,6 +60,8 @@
             <button class="vol-ic" data-np="mute" aria-label="Disattiva audio"></button>
             <div class="vol" role="slider" aria-label="Volume"><div class="track"><div class="fill"></div></div></div>
             <button class="pill glass interactive" data-np="speed" hidden><span></span></button>
+            <button class="qbtn" data-np="lyrics" title="Testo (L)" aria-label="Testo"></button>
+            <button class="qbtn sleep" data-np="sleep" title="Timer di spegnimento" aria-label="Timer di spegnimento"><span class="ic"></span><span class="left"></span></button>
             <button class="qbtn" data-np="queue" title="Coda" aria-label="Coda"></button>
           </div>
         </div>
@@ -78,6 +81,7 @@
   <script src="lib-innertube.js"></script>
   <script src="store.js"></script>
   <script src="player.js"></script>
+  <script src="lyrics.js"></script>
   <script src="downloads.js"></script>
   <script src="podcasts.js"></script>
   <script src="views.js"></script>

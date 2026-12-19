@@ -5,7 +5,7 @@ use std::collections::HashMap;
 use std::sync::LazyLock;
 use std::time::Duration;
 
-const ALLOWED: &[&str] = &["youtube.com", "googlevideo.com", "githubusercontent.com", "github.com", "spotify.com"];
+const ALLOWED: &[&str] = &["youtube.com", "googlevideo.com", "githubusercontent.com", "github.com", "spotify.com", "lrclib.net"];
 
 static CLIENT: LazyLock<reqwest::Client> = LazyLock::new(|| {
     reqwest::Client::builder()

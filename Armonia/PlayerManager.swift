@@ -62,6 +62,14 @@ final class PlayerManager: ObservableObject {
 
     weak var library: LibraryStore?
 
+    /// Dissolvenza tra i brani, in secondi (0 = spenta). Vale per i passaggi automatici.
+    @Published var crossfade: Double = UserDefaults.standard.double(forKey: "crossfade") {
+        didSet { UserDefaults.standard.set(crossfade, forKey: "crossfade") }
+    }
+    /// Timer di spegnimento: ora in cui fermarsi, oppure alla fine del brano.
+    @Published private(set) var sleepEnd: Date?
+    @Published private(set) var sleepAtTrackEnd = false
+
     var current: Track? { queue.indices.contains(index) ? queue[index] : nil }
 
     private let player = AVPlayer()
@@ -78,6 +86,10 @@ final class PlayerManager: ObservableObject {
     private var pendingAdvance = false
     private var generation = 0
     private var failures = 0
+    private var volumeTimer: Timer?
+    private var pendingFadeIn = false
+    private var fadeInArmed = false
+    private var fadeInStart: Date?
 
     private init() {
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default, policy: .longFormAudio)
@@ -99,6 +111,11 @@ final class PlayerManager: ObservableObject {
             let status = p.timeControlStatus
             Task { @MainActor in self?.controlStatusChanged(status) }
         }
+
+        volumeTimer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in
+            Task { @MainActor in self?.tickVolume() }
+        }
+        if let volumeTimer { RunLoop.main.add(volumeTimer, forMode: .common) }
 
         interruptionObserver = NotificationCenter.default.addObserver(
             forName: AVAudioSession.interruptionNotification, object: nil, queue: .main
@@ -331,6 +348,10 @@ final class PlayerManager: ObservableObject {
     private func loadCurrent() {
         guard let track = current else { return }
         loadTask?.cancel()
+        fadeInArmed = pendingFadeIn && crossfade > 0 && !track.isPodcast
+        pendingFadeIn = false
+        fadeInStart = nil
+        player.volume = fadeInArmed ? 0 : 1
         player.pause()
         player.replaceCurrentItem(with: nil)
         isLoading = true
@@ -455,10 +476,18 @@ final class PlayerManager: ObservableObject {
             Task { @MainActor in
                 guard let self else { return }
                 if let t = self.current, t.isPodcast { PodcastStore.shared.setPlayed(t, true) }
+                if self.sleepAtTrackEnd {
+                    // Timer "fine del brano": ci si ferma qui.
+                    self.sleepAtTrackEnd = false
+                    self.player.pause()
+                    self.seek(to: 0)
+                    return
+                }
                 if self.repeatMode == .one, self.current?.isPodcast != true {
                     self.seek(to: 0)
                     self.startPlayer()
                 } else {
+                    self.pendingFadeIn = true
                     self.next()
                     self.userChoseCurrent = false   // non l'ha scelto l'utente: se fallisce si può saltare
                 }
@@ -580,7 +609,54 @@ final class PlayerManager: ObservableObject {
             isPlaying = playing
             updateNowPlaying()
         }
-        if status == .playing { isLoading = false }
+        if status == .playing {
+            isLoading = false
+            if fadeInArmed { fadeInArmed = false; fadeInStart = Date() }
+        }
+    }
+
+    // MARK: - Dissolvenza e timer di spegnimento
+
+    /// Imposta il timer di spegnimento: minuti, oppure nil per spegnerlo.
+    func setSleepTimer(minutes: Int?) {
+        sleepAtTrackEnd = false
+        sleepEnd = minutes.map { Date().addingTimeInterval(Double($0) * 60) }
+    }
+
+    func setSleepAtTrackEnd() {
+        sleepEnd = nil
+        sleepAtTrackEnd = true
+    }
+
+    /// Volume del momento: sfuma alla fine del brano, risale all'inizio del successivo
+    /// e scende piano negli ultimi secondi del timer di spegnimento.
+    private func tickVolume() {
+        var v: Float = 1
+        if fadeInArmed { v = 0 }
+        if crossfade > 0, let t = current, !t.isPodcast, isPlaying {
+            let dur = player.currentItem?.duration.seconds ?? 0
+            let cur = player.currentTime().seconds
+            if repeatMode != .one, !sleepAtTrackEnd, dur.isFinite, cur.isFinite, dur > crossfade * 3 {
+                let left = dur - cur
+                if left < crossfade { v *= Float(max(0, left / crossfade)) }
+            }
+            if let s = fadeInStart {
+                let e = Date().timeIntervalSince(s)
+                if e < crossfade { v *= Float(e / crossfade) } else { fadeInStart = nil }
+            }
+        } else if !fadeInArmed {
+            fadeInStart = nil
+        }
+        if let end = sleepEnd {
+            let left = end.timeIntervalSinceNow
+            if left <= 0 {
+                sleepEnd = nil
+                player.pause()
+            } else if left < 8 {
+                v *= Float(left / 8)
+            }
+        }
+        if abs(player.volume - v) > 0.001 { player.volume = v }
     }
 
     private func handleInterruption(type: UInt?, options: UInt?) {

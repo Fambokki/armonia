@@ -8,7 +8,7 @@
 
   const blank = () => ({
     liked: [], playlists: [], recents: [], searches: [], downloads: [], locals: [],
-    settings: { quality: 'high', downloadQuality: 'high', autoRadio: true, volume: 0.8, shuffle: false, repeat: 'off', appIcon: 'classica', speed: 1 },
+    settings: { quality: 'high', downloadQuality: 'high', autoRadio: true, volume: 0.8, shuffle: false, repeat: 'off', appIcon: 'classica', speed: 1, crossfade: 0 },
     session: null,
   });
 
@@ -41,6 +41,7 @@
     };
     if (t.mediaURL) o.mediaURL = t.mediaURL;   // episodi dei podcast
     if (t.file) o.file = t.file;               // file importati
+    if (t.mtime) o.mtime = t.mtime;            // brani della cartella musica
     return o;
   };
   const isUUID = (s) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s || '');
@@ -158,6 +159,10 @@
     addLocal(t) { data.locals = [slim(t), ...data.locals.filter((x) => x.id !== t.id)]; changed('locals'); },
     removeLocal(t) {
       const l = data.locals.find((x) => x.id === t.id);
+      if (l && String(l.file || '').startsWith('folder/')) {
+        A.toast('Questo brano è nella tua cartella musica: per toglierlo spostalo fuori dalla cartella.', true);
+        return;
+      }
       if (l && l.file && window.armonia && window.armonia.deleteFile) window.armonia.deleteFile(l.file);
       data.locals = data.locals.filter((x) => x.id !== t.id);
       data.liked = data.liked.filter((x) => x.id !== t.id);
@@ -166,6 +171,12 @@
       changed('locals');
     },
     localOf(id) { return data.locals.find((t) => t.id === id) || null; },
+    /** Brani della cartella musica: sostituisce quelli vecchi con l'elenco appena letto dal disco. */
+    syncFolder(list) {
+      const others = data.locals.filter((x) => !String(x.file || '').startsWith('folder/'));
+      data.locals = [...others, ...list.map(slim)];
+      changed('locals');
+    },
 
     // MARK: Scambio della libreria con l'app per iPhone (stesso file JSON)
 

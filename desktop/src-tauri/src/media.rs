@@ -20,7 +20,18 @@ pub struct PlayerState {
 /// Chiamato dall'interfaccia quando cambia qualcosa e ogni pochi secondi durante l'ascolto.
 /// Senza "async": Tauri lo esegue sul thread principale, dove vivono gli oggetti di Windows.
 #[tauri::command]
-pub fn player_state(window: WebviewWindow, state: PlayerState) {
+pub fn player_state(window: WebviewWindow, mut state: PlayerState) {
+    // Copertina presa da un file audio: Windows la legge dal disco.
+    if let Some(rel) = state.artwork.as_deref().filter(|a| a.starts_with("covers/")) {
+        use tauri::Manager;
+        state.artwork = window
+            .app_handle()
+            .path()
+            .app_data_dir()
+            .ok()
+            .and_then(|d| crate::files::resolve(&d, rel))
+            .map(|p| format!("file:///{}", p.to_string_lossy().replace('\\', "/")));
+    }
     let title = if state.title.is_empty() { "Armonia".to_string() } else { format!("{} · {} — Armonia", state.title, state.artist) };
     if window.title().ok().as_deref() != Some(title.as_str()) {
         let _ = window.set_title(&title);

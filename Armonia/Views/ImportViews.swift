@@ -262,6 +262,15 @@ struct SettingsView: View {
                     Text("Quando la coda sta per finire aggiunge brani simili.")
                 }
 
+                Section {
+                    VStack(alignment: .leading) {
+                        LabeledContent("Dissolvenza tra i brani", value: player.crossfade == 0 ? "Spenta" : "\(Int(player.crossfade)) s")
+                        Slider(value: $player.crossfade, in: 0...12, step: 1)
+                    }
+                } footer: {
+                    Text("Alla fine di un brano il volume scende piano e il successivo parte in dissolvenza.")
+                }
+
                 Section("Spazio sul telefono") {
                     LabeledContent("Brani scaricati", value: "\(library.downloads.count) · \(formatBytes(Storage.size(of: Storage.downloads)))")
                     LabeledContent("File importati", value: "\(library.locals.count) · \(formatBytes(Storage.size(of: Storage.locals)))")

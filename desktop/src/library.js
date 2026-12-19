@@ -103,12 +103,8 @@
     const failed = [];
     for (const r of res) {
       if (r.error) { failed.push(r.name); continue; }
-      // "Artista - Titolo" nel nome del file
-      const parts = r.name.split(' - ');
-      const t = {
-        type: 'track', id: 'local-' + r.file.split('/').pop(), title: parts.length > 1 ? parts.slice(1).join(' - ') : r.name,
-        artist: parts.length > 1 ? parts[0] : 'File importato', album: null, duration: await durationOf(r.file), thumbnail: null, file: r.file,
-      };
+      const t = trackFromFile(r, 'local-' + r.file.split('/').pop());
+      if (!t.duration) t.duration = await durationOf(r.file);
       S.addLocal(t);
       ok++;
     }
@@ -116,6 +112,65 @@
     if (A.currentRoute() === '#/library' || A.currentRoute() === '#/list/locals') A.route();
   }
   A.importFiles = importFiles;
+
+  /** Brano da un file audio: titolo, artista, album e copertina dai tag, altrimenti dal nome "Artista - Titolo". */
+  function trackFromFile(r, id) {
+    const parts = String(r.name || '').split(' - ');
+    return {
+      type: 'track', id,
+      title: r.title || (parts.length > 1 ? parts.slice(1).join(' - ') : r.name),
+      artist: r.artist || (parts.length > 1 ? parts[0] : 'File importato'),
+      album: r.album || null,
+      duration: r.duration ? A.fmt(r.duration) : null,
+      thumbnail: r.cover || null,
+      file: r.file,
+      mtime: r.mtime || 0,
+    };
+  }
+
+  // MARK: - Cartella musica: i file restano dove sono e si ricontrollano a ogni avvio
+
+  let scanning = false;
+  A.musicFolder = {
+    get: () => (window.armonia && window.armonia.musicFolderGet ? window.armonia.musicFolderGet().catch(() => null) : Promise.resolve(null)),
+    async choose() {
+      const dir = await window.armonia.openDialog({ directory: true, title: 'Scegli la cartella con la tua musica' }).catch(() => null);
+      if (!dir) return false;
+      try { await window.armonia.musicFolderSet(Array.isArray(dir) ? dir[0] : dir); } catch (e) { A.toast(A.errText(e), true); return false; }
+      await A.musicFolder.scan(true);
+      return true;
+    },
+    async clear() {
+      await window.armonia.musicFolderSet(null).catch(() => {});
+      S.syncFolder([]);
+      A.toast('Cartella musica scollegata. I file sul PC non sono stati toccati.');
+    },
+    async scan(verbose = false) {
+      if (scanning || !window.armonia || !window.armonia.musicScan) return;
+      if (!(await A.musicFolder.get())) return;
+      scanning = true;
+      if (verbose) A.toast('Leggo la cartella musica…');
+      try {
+        const old = new Map(S.data.locals.filter((x) => String(x.file || '').startsWith('folder/')).map((x) => [x.file, x]));
+        const known = {};
+        old.forEach((x, f) => { if (x.mtime) known[f] = x.mtime; });
+        const res = await window.armonia.musicScan(known);
+        const list = res.map((r) => (r.same && old.get(r.file)) || trackFromFile(r, 'local-f-' + A.sha256hex(r.file).slice(0, 16)));
+        list.sort((a, b) => (a.artist || '').localeCompare(b.artist || '', 'it') || (a.album || '').localeCompare(b.album || '', 'it') || a.file.localeCompare(b.file));
+        const changed = list.length !== old.size || list.some((t) => old.get(t.file) !== t);
+        if (changed) S.syncFolder(list);
+        if (verbose) A.toast(`Cartella musica: ${list.length} ${list.length === 1 ? 'brano' : 'brani'}. Li trovi in "File importati".`);
+        if (changed && (A.currentRoute() === '#/library' || A.currentRoute() === '#/list/locals')) A.route();
+      } catch (e) {
+        if (verbose) A.toast(A.errText(e), true);
+      } finally { scanning = false; }
+    },
+  };
+  // All'avvio e quando si torna sulla finestra (al massimo una volta al minuto).
+  let lastScan = 0;
+  const autoScan = () => { if (Date.now() - lastScan > 60000) { lastScan = Date.now(); A.musicFolder.scan(false); } };
+  setTimeout(autoScan, 1500);
+  window.addEventListener('focus', autoScan);
   const durationOf = (file) => new Promise((resolve) => {
     const a = new Audio();
     const done = (v) => { a.removeAttribute('src'); resolve(v); };
@@ -178,7 +233,7 @@
   const TITLES = { liked: 'Preferiti', recents: 'Ascoltati di recente', downloads: 'Scaricati', locals: 'File importati' };
   const EMPTY = {
     downloads: 'Scarica brani, album o playlist dal menu ··· per ascoltarli senza internet.',
-    locals: 'Importa i tuoi file FLAC, ALAC o MP3 dal pulsante + nella Libreria.',
+    locals: 'Importa i tuoi file FLAC o MP3 dal pulsante + nella Libreria, oppure collega la cartella della tua musica nelle Impostazioni.',
   };
   A.localTracks = (key) => (key === 'liked' ? S.data.liked : key === 'recents' ? S.data.recents : key === 'downloads' ? S.data.downloads : key === 'locals' ? S.data.locals : ((S.playlist(key) || {}).tracks || []));
 
@@ -490,6 +545,7 @@
     const render = async () => {
       const info = window.armonia && window.armonia.storageInfo ? await window.armonia.storageInfo().catch(() => ({})) : {};
       const ver = window.armonia ? (await window.armonia.appInfo()).version : '';
+      const folder = await A.musicFolder.get();
       if (!s.isOpen()) return;
       const q = S.settings.quality;
       s.el.innerHTML = `
@@ -503,6 +559,18 @@
         <div class="form"><div class="frow" style="display:block"><div class="lbl" style="margin:4px 0 0">Icona dell'app</div>
           <div class="icons-grid">${ICONS.map((n) => `<button class="icon-opt${(S.settings.appIcon || 'classica') === n ? ' on' : ''}" data-icon="${n}"><img src="icons/${n}.png" alt="">${ICON_TITLES[n]}</button>`).join('')}</div></div></div>
         <div class="form-foot">Cambia l'icona della finestra e della barra delle applicazioni mentre Armonia è aperta.</div>
+        <div class="form-head">Riproduzione</div>
+        <div class="form"><div class="frow"><span class="lbl">Dissolvenza tra i brani</span><span class="val" data-xfv>${S.settings.crossfade ? S.settings.crossfade + ' s' : 'Spenta'}</span></div>
+          <div class="frow"><input type="range" class="range" min="0" max="12" step="1" value="${S.settings.crossfade || 0}" data-xf aria-label="Dissolvenza tra i brani in secondi"></div></div>
+        <div class="form-foot">Alla fine di un brano il volume scende piano e il successivo parte in dissolvenza.</div>
+        <div class="form-head">Cartella musica</div>
+        <div class="form">
+          ${folder ? `<div class="frow"><span class="ic">${I('folder')}</span><span class="lbl" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(folder)}">${esc(folder)}</span></div>
+          <div class="frow btn" data-fscan>Ricontrolla ora</div>
+          <div class="frow btn" data-fpick>Cambia cartella</div>
+          <div class="frow btn danger" data-fclear>Scollega cartella</div>` : `<div class="frow btn" data-fpick><span class="ic">${I('folder')}</span>Scegli la cartella della tua musica</div>`}
+        </div>
+        <div class="form-foot">I brani FLAC, MP3, M4A e OGG della cartella (sottocartelle comprese) compaiono in "File importati" con titolo, artista e copertina presi dal file. Restano dove sono e Armonia ricontrolla la cartella a ogni avvio.</div>
         <div class="form-head"></div>
         <div class="form"><div class="frow"><span class="lbl">Radio automatica</span><button class="switch${S.settings.autoRadio ? ' on' : ''}" data-radio role="switch" aria-checked="${S.settings.autoRadio}" aria-label="Radio automatica"></button></div></div>
         <div class="form-foot">Quando la coda sta per finire aggiunge brani simili.</div>
@@ -540,6 +608,13 @@
         if (b.dataset.icon === 'classica') window.armonia.setIcon('icons/classica.png').catch(() => {}); else A.applyIcon(b.dataset.icon);
         render();
       };
+      const xf = s.el.querySelector('[data-xf]');
+      xf.oninput = () => { S.setting('crossfade', +xf.value); s.el.querySelector('[data-xfv]').textContent = +xf.value ? xf.value + ' s' : 'Spenta'; };
+      s.el.querySelectorAll('[data-fpick]').forEach((b) => { b.onclick = async () => { if (await A.musicFolder.choose()) render(); }; });
+      const fs = s.el.querySelector('[data-fscan]');
+      if (fs) fs.onclick = () => A.musicFolder.scan(true);
+      const fc = s.el.querySelector('[data-fclear]');
+      if (fc) fc.onclick = async () => { if (await A.confirm('Scollegare la cartella musica?', 'I brani spariranno da "File importati", ma i file sul PC restano dove sono.', 'Scollega')) { await A.musicFolder.clear(); render(); } };
       s.el.querySelector('[data-radio]').onclick = () => { S.setting('autoRadio', !S.settings.autoRadio); render(); };
       s.el.querySelector('[data-delall]').onclick = async () => {
         if (await A.confirm('Eliminare tutti i download?', 'I brani resteranno nella libreria e potrai ascoltarli in streaming.', 'Elimina')) { S.removeAllDownloads(); render(); }

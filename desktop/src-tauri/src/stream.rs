@@ -139,11 +139,7 @@ fn local_file(req: &Request<Vec<u8>>, data_dir: Option<std::path::PathBuf>) -> R
         .and_then(|q| reqwest::Url::parse(&format!("http://x/?{q}")).ok())
         .and_then(|u| u.query_pairs().find(|(k, _)| k == "p").map(|(_, v)| v.replace('\\', "/")));
     let (Some(rel), Some(dir)) = (rel, data_dir) else { return reply(400, vec![], &[]) };
-    let ok = (rel.starts_with("downloads/") || rel.starts_with("locals/")) && !rel.split('/').any(|p| p == ".." || p.is_empty());
-    if !ok {
-        return reply(403, vec![], &[]);
-    }
-    let path = dir.join(&rel);
+    let Some(path) = crate::files::resolve(&dir, &rel) else { return reply(403, vec![], &[]) };
     let Ok(mut f) = std::fs::File::open(&path) else { return reply(404, vec![], &[]) };
     let total = f.metadata().map(|m| m.len()).unwrap_or(0);
     let (start, end) = req
@@ -168,8 +164,14 @@ fn local_file(req: &Request<Vec<u8>>, data_dir: Option<std::path::PathBuf>) -> R
         "mp3" => "audio/mpeg",
         "flac" => "audio/flac",
         "wav" => "audio/wav",
+        "jpg" | "jpeg" => "image/jpeg",
+        "png" => "image/png",
         _ => "application/octet-stream",
     };
+    // Copertine: file intero con risposta normale.
+    if ct.starts_with("image/") && req.headers().get(header::RANGE).is_none() && last + 1 == total {
+        return reply(200, body, &[("Content-Type", ct.to_string()), ("Cache-Control", "max-age=86400".to_string())]);
+    }
     reply(206, body, &[
         ("Content-Type", ct.to_string()),
         ("Accept-Ranges", "bytes".to_string()),

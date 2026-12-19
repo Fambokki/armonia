@@ -46,6 +46,7 @@ struct NowPlayingView: View {
     @Environment(\.dismiss) private var dismiss
 
     @State private var showQueue = false
+    @AppStorage("showLyrics") private var showLyrics = false
     /// Spostamento verso il basso mentre si trascina per chiudere.
     @State private var dragOffset: CGFloat = 0
 
@@ -62,15 +63,21 @@ struct NowPlayingView: View {
                 }
                 .foregroundStyle(.secondary)
 
-                Spacer(minLength: 0)
+                if showLyrics && !isPodcast {
+                    LyricsPanel()
+                        .frame(maxHeight: .infinity)
+                        .transition(.opacity)
+                } else {
+                    Spacer(minLength: 0)
 
-                ArtworkView(url: player.current?.artworkURL, corner: 14, pixelSize: 1000)
-                    .aspectRatio(1, contentMode: .fit)
-                    .shadow(color: .black.opacity(0.5), radius: 24, y: 12)
-                    .scaleEffect(player.isPlaying ? 1 : 0.86)
-                    .animation(.spring(duration: 0.45), value: player.isPlaying)
+                    ArtworkView(url: player.current?.artworkURL, corner: 14, pixelSize: 1000)
+                        .aspectRatio(1, contentMode: .fit)
+                        .shadow(color: .black.opacity(0.5), radius: 24, y: 12)
+                        .scaleEffect(player.isPlaying ? 1 : 0.86)
+                        .animation(.spring(duration: 0.45), value: player.isPlaying)
 
-                Spacer(minLength: 0)
+                    Spacer(minLength: 0)
+                }
 
                 HStack(alignment: .center) {
                     VStack(alignment: .leading, spacing: 4) {
@@ -117,7 +124,16 @@ struct NowPlayingView: View {
                     if isPodcast {
                         speedMenu
                         Spacer()
+                    } else {
+                        Button { withAnimation(.easeInOut(duration: 0.25)) { showLyrics.toggle() } } label: {
+                            Image(systemName: showLyrics ? "quote.bubble.fill" : "quote.bubble").font(.title3)
+                        }
+                        .foregroundStyle(showLyrics ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
+                        .accessibilityLabel("Testo")
+                        Spacer()
                     }
+                    SleepTimerMenu()
+                    Spacer()
                     Button { showQueue = true } label: {
                         Image(systemName: "list.bullet").font(.title3)
                     }
@@ -411,5 +427,120 @@ struct BlurredArtwork: View, Equatable {
                 .scaleEffect(1.2)
         }
         .drawingGroup()
+    }
+}
+
+// MARK: - Testo del brano
+
+/// Testo sincronizzato in stile Apple Music: la riga in corso è in evidenza e scorre da sola.
+/// Toccando una riga si salta a quel punto del brano.
+struct LyricsPanel: View {
+    @EnvironmentObject private var player: PlayerManager
+    @ObservedObject private var store = LyricsStore.shared
+    @ObservedObject private var clock = PlaybackClock.shared
+
+    var body: some View {
+        Group {
+            switch store.state {
+            case .idle, .loading:
+                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+            case .missing:
+                message("Testo non disponibile", "LRCLIB non ha il testo di questo brano.")
+            case .failed:
+                VStack(spacing: 12) {
+                    message("Testo non caricato", "Controlla la connessione.")
+                    Button("Riprova") { store.retry(for: player.current, duration: clock.duration) }
+                        .buttonStyle(.bordered)
+                }
+            case .loaded(let l):
+                if l.instrumental {
+                    message("Brano strumentale", "Questo brano non ha testo.")
+                } else {
+                    lines(l)
+                }
+            }
+        }
+        .onAppear { store.load(for: player.current, duration: clock.duration) }
+        .onChange(of: player.current?.id) { _, _ in store.load(for: player.current, duration: clock.duration) }
+    }
+
+    private func message(_ title: String, _ sub: String) -> some View {
+        VStack(spacing: 6) {
+            Image(systemName: "quote.bubble").font(.largeTitle).foregroundStyle(.secondary)
+            Text(title).font(.headline)
+            Text(sub).font(.subheadline).foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private func currentIndex(_ l: Lyrics) -> Int? {
+        guard l.synced else { return nil }
+        let t = clock.time + 0.25
+        return l.lines.lastIndex { ($0.time ?? 0) <= t }
+    }
+
+    private func lines(_ l: Lyrics) -> some View {
+        let cur = currentIndex(l)
+        return ScrollViewReader { proxy in
+            ScrollView(showsIndicators: false) {
+                VStack(alignment: .leading, spacing: l.synced ? 18 : 6) {
+                    Color.clear.frame(height: 40)
+                    ForEach(l.lines) { line in
+                        Text(line.text.isEmpty ? "♪" : line.text)
+                            .font(l.synced ? .title2.weight(.bold) : .body.weight(.medium))
+                            .foregroundStyle(.primary)
+                            .opacity(l.synced ? (line.id == cur ? 1 : 0.35) : 0.9)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .contentShape(Rectangle())
+                            .onTapGesture { if let t = line.time { player.seek(to: t) } }
+                            .id(line.id)
+                            .animation(.easeOut(duration: 0.25), value: cur)
+                    }
+                    Color.clear.frame(height: 200)
+                }
+            }
+            .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.08),
+                                         .init(color: .black, location: 0.88), .init(color: .clear, location: 1)],
+                                 startPoint: .top, endPoint: .bottom))
+            .onChange(of: cur) { _, new in
+                guard let new else { return }
+                withAnimation(.easeInOut(duration: 0.45)) { proxy.scrollTo(new, anchor: UnitPoint(x: 0.5, y: 0.3)) }
+            }
+            .onAppear { if let cur { proxy.scrollTo(cur, anchor: UnitPoint(x: 0.5, y: 0.3)) } }
+        }
+    }
+}
+
+// MARK: - Timer di spegnimento
+
+struct SleepTimerMenu: View {
+    @EnvironmentObject private var player: PlayerManager
+
+    var body: some View {
+        Menu {
+            if player.sleepEnd != nil || player.sleepAtTrackEnd {
+                Button(role: .destructive) { player.setSleepTimer(minutes: nil) } label: {
+                    Label("Spegni il timer", systemImage: "xmark")
+                }
+            }
+            Button { player.setSleepAtTrackEnd() } label: {
+                Label("Alla fine del brano", systemImage: player.sleepAtTrackEnd ? "checkmark" : "music.note")
+            }
+            ForEach([5, 10, 15, 30, 45, 60, 90], id: \.self) { m in
+                Button(m < 60 ? "\(m) minuti" : (m == 60 ? "1 ora" : "1 ora e 30")) { player.setSleepTimer(minutes: m) }
+            }
+        } label: {
+            HStack(spacing: 4) {
+                Image(systemName: "moon.zzz").font(.title3)
+                if let end = player.sleepEnd {
+                    TimelineView(.periodic(from: .now, by: 1)) { _ in
+                        Text(formatTime(max(0, end.timeIntervalSinceNow)))
+                            .font(.caption.monospacedDigit().weight(.semibold))
+                    }
+                }
+            }
+            .foregroundStyle(player.sleepEnd != nil || player.sleepAtTrackEnd ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
+        }
+        .accessibilityLabel("Timer di spegnimento")
     }
 }
