@@ -195,7 +195,7 @@
     importJSON(text) {
       const o = JSON.parse(text);
       const fav = o.favorites || o.liked || [];
-      const ok = (x) => x && x.id && x.title;
+      const ok = (x) => x && x.id && x.title && !String(x.id).startsWith('local-');   // i file importati restano sul loro dispositivo
       let liked = 0, lists = 0, songs = 0;
       const have = new Set(data.liked.map((x) => x.id));
       const fresh = fav.filter(ok).filter((x) => !have.has(x.id)).map(slim);

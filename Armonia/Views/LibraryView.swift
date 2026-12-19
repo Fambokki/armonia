@@ -9,6 +9,8 @@ struct LibraryView: View {
     @State private var showSpotify = false
     @State private var showSettings = false
     @State private var showFilePicker = false
+    /// La stessa finestra di scelta file serve per i file audio e per la libreria (JSON).
+    @State private var pickingLibrary = false
     @State private var importing: (done: Int, total: Int)?
     @State private var importMessage: String?
 
@@ -84,12 +86,15 @@ struct LibraryView: View {
                     Button { showSpotify = true } label: {
                         Label("Importa da Spotify", systemImage: "square.and.arrow.down")
                     }
-                    Button { showFilePicker = true } label: {
+                    Button { pickingLibrary = false; showFilePicker = true } label: {
                         Label("Importa file audio (FLAC, ALAC…)", systemImage: "waveform.badge.plus")
                     }
                     Divider()
                     ShareLink(item: library.fileURL) {
                         Label("Esporta libreria (JSON)", systemImage: "square.and.arrow.up")
+                    }
+                    Button { pickingLibrary = true; showFilePicker = true } label: {
+                        Label("Importa libreria (JSON)", systemImage: "square.and.arrow.down.on.square")
                     }
                 } label: {
                     Image(systemName: "plus.circle")
@@ -117,9 +122,23 @@ struct LibraryView: View {
         }
         .sheet(isPresented: $showSpotify) { SpotifyImportView() }
         .sheet(isPresented: $showSettings) { SettingsView() }
-        .fileImporter(isPresented: $showFilePicker, allowedContentTypes: [.audio], allowsMultipleSelection: true) { result in
+        .fileImporter(isPresented: $showFilePicker,
+                      allowedContentTypes: pickingLibrary ? [.json] : [.audio],
+                      allowsMultipleSelection: !pickingLibrary) { result in
             guard case .success(let urls) = result, !urls.isEmpty else { return }
-            importFiles(urls)
+            if pickingLibrary { importLibrary(urls[0]) } else { importFiles(urls) }
+        }
+    }
+
+    /// Libreria esportata da Armonia per Windows (o da un altro iPhone): si aggiunge a quella attuale.
+    private func importLibrary(_ url: URL) {
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+        do {
+            let r = try library.importLibrary(try Data(contentsOf: url))
+            importMessage = "Aggiunti \(r.favorites) preferiti e \(r.playlists) playlist (\(r.songs) brani)."
+        } catch {
+            importMessage = "Il file non è una libreria di Armonia."
         }
     }
 

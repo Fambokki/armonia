@@ -15,10 +15,15 @@ struct BrowsePageView: View {
             if let page {
                 header(page)
                     .listRowSeparator(.hidden)
-                ForEach(page.sections.isEmpty && !target.fallback.isEmpty
-                        ? [BrowseSection(title: "", items: target.fallback, more: nil, isCarousel: false)]
-                        : page.sections) { section in
-                    SectionView(section: section, isSearch: false)
+                if page.kind == .artist {
+                    // Artista: tutti i brani e tutta la discografia (come su Windows).
+                    ArtistSectionsView(page: page)
+                } else {
+                    ForEach(page.sections.isEmpty && !target.fallback.isEmpty
+                            ? [BrowseSection(title: "", items: target.fallback, more: nil, isCarousel: false)]
+                            : page.sections) { section in
+                        SectionView(section: section, isSearch: false)
+                    }
                 }
                 if page.continuation != nil {
                     HStack { Spacer(); ProgressView(); Spacer() }
@@ -81,6 +86,12 @@ struct BrowsePageView: View {
         page?.continuation = more.continuation
     }
 
+    /// Per un artista si ascoltano tutti i suoi brani, non solo i cinque più popolari.
+    private func playable(_ page: BrowsePage, _ tracks: [Track]) async -> [Track] {
+        guard page.kind == .artist else { return tracks }
+        return (try? await Innertube.shared.allArtistTracks(page)) ?? tracks
+    }
+
     @ViewBuilder
     private func header(_ page: BrowsePage) -> some View {
         let tracks = page.allTracks
@@ -104,10 +115,10 @@ struct BrowsePageView: View {
             }
             if !tracks.isEmpty {
                 HStack(spacing: 12) {
-                    Button { player.play(tracks) } label: {
+                    Button { Task { player.play(await playable(page, tracks)) } } label: {
                         Label("Riproduci", systemImage: "play.fill").frame(maxWidth: .infinity)
                     }
-                    Button { player.playShuffled(tracks) } label: {
+                    Button { Task { player.playShuffled(await playable(page, tracks)) } } label: {
                         Label("Casuale", systemImage: "shuffle").frame(maxWidth: .infinity)
                     }
                 }

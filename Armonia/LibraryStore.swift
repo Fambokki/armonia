@@ -148,6 +148,35 @@ final class LibraryStore: ObservableObject {
         playlists[i].name = name
     }
 
+    // MARK: - Scambio con la versione per Windows
+
+    /// Unisce una libreria esportata (da Windows o da un altro iPhone): preferiti, playlist e cronologia.
+    /// Restituisce quanti preferiti e playlist sono stati aggiunti.
+    func importLibrary(_ data: Data) throws -> (favorites: Int, playlists: Int, songs: Int) {
+        let s = try JSONDecoder().decode(Snapshot.self, from: data)
+        let online = { (t: Track) in !t.isLocal }
+        var have = Set(favorites.map(\.id))
+        let newFavorites = s.favorites.filter(online).filter { have.insert($0.id).inserted }
+        favorites += newFavorites
+        var lists = 0, songs = 0
+        for p in s.playlists {
+            if let i = playlists.firstIndex(where: { $0.id == p.id }) {
+                var ids = Set(playlists[i].tracks.map(\.id))
+                let add = p.tracks.filter(online).filter { ids.insert($0.id).inserted }
+                playlists[i].tracks += add
+                songs += add.count
+            } else {
+                playlists.append(Playlist(id: p.id, name: p.name, tracks: p.tracks.filter(online)))
+                lists += 1
+                songs += p.tracks.count
+            }
+        }
+        have = Set(recents.map(\.id))
+        let newRecents = s.recents.filter(online).filter { have.insert($0.id).inserted }
+        if !newRecents.isEmpty { recents = Array((recents + newRecents).prefix(50)) }
+        return (newFavorites.count, lists, songs)
+    }
+
     // MARK: - Accesso generico per le liste
 
     func tracks(for source: TrackSource) -> [Track] {

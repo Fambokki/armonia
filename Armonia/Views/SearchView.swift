@@ -9,6 +9,8 @@ struct SearchView: View {
     @State private var isSearching = false
     @State private var error: String?
     @State private var searchTask: Task<Void, Never>?
+    /// Risultato principale = artista: i suoi brani e la discografia completa subito sotto.
+    @State private var topArtistPage: BrowsePage?
 
     var body: some View {
         List {
@@ -32,6 +34,9 @@ struct SearchView: View {
             } else {
                 ForEach(sections) { s in
                     SectionView(section: s, isSearch: true)
+                    if s.id == sections.first?.id, let page = topArtistPage {
+                        ArtistSectionsView(page: page, prefix: " di \(page.title)", onlyMusic: true)
+                    }
                 }
             }
         }
@@ -44,6 +49,7 @@ struct SearchView: View {
             if newValue.isEmpty {
                 searchTask?.cancel()
                 sections = []
+                topArtistPage = nil
                 error = nil
             }
         }
@@ -73,7 +79,14 @@ struct SearchView: View {
                 }
                 guard !Task.isCancelled else { return }
                 sections = found
+                topArtistPage = nil
                 if found.isEmpty { error = "Nessun risultato." }
+                isSearching = false
+                if let first = found.first, first.title == "Risultato principale",
+                   case .collection(let c)? = first.items.first, c.kind == .artist {
+                    let page = try? await Innertube.shared.browse(c.target)
+                    if !Task.isCancelled { topArtistPage = page }
+                }
             } catch {
                 guard !Task.isCancelled else { return }
                 self.error = "Ricerca non riuscita: \(error.localizedDescription)"
