@@ -345,21 +345,42 @@ struct PlaybackProgress: View {
     @EnvironmentObject private var player: PlayerManager
     @ObservedObject private var clock = PlaybackClock.shared
     @State private var scrub: Double?
+    @State private var editing = false
+    @State private var lastScrub = Date.distantPast
 
     var body: some View {
         let total = max(clock.duration, 1)
         let value = min(scrub ?? clock.time, total)
         VStack(spacing: 4) {
             Slider(
-                value: Binding(get: { value }, set: { scrub = $0 }),
+                value: Binding(get: { value }, set: { v in
+                    if editing {
+                        scrub = v
+                        lastScrub = Date()
+                    } else {
+                        // Tocco sulla barra senza trascinamento: si salta subito.
+                        player.seek(to: v)
+                        scrub = nil
+                    }
+                }),
                 in: 0...total,
-                onEditingChanged: { editing in
-                    if !editing, let s = scrub {
-                        player.seek(to: s)
+                onEditingChanged: { e in
+                    editing = e
+                    if !e {
+                        if let s = scrub { player.seek(to: s) }
                         scrub = nil
                     }
                 }
             )
+            // Se il gesto si interrompe (per esempio con lo scorrimento verso il basso del player)
+            // la fine del trascinamento non arriva: senza questi controlli il tempo restava bloccato.
+            .onChange(of: player.current?.id) { _, _ in scrub = nil; editing = false }
+            .onChange(of: clock.time) { _, _ in
+                if scrub != nil, !editing || Date().timeIntervalSince(lastScrub) > 4 {
+                    scrub = nil
+                    editing = false
+                }
+            }
             HStack {
                 Text(formatTime(value))
                 Spacer()
@@ -541,6 +562,8 @@ struct SleepTimerMenu: View {
             }
             .foregroundStyle(player.sleepEnd != nil || player.sleepAtTrackEnd ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
         }
+        // Il Menu colora l'etichetta con il colore dell'app: grigia quando il timer è spento.
+        .tint(player.sleepEnd != nil || player.sleepAtTrackEnd ? Color.accentColor : Color.secondary)
         .accessibilityLabel("Timer di spegnimento")
     }
 }
