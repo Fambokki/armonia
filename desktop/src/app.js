@@ -331,6 +331,19 @@
   np.querySelector('[data-np=sleep] .ic').innerHTML = I('moon');
   setInterval(() => { if (np.classList.contains('open') && P.sleep.remaining) renderSleep(); }, 1000);
 
+  // Avviso "In riproduzione" (come Spotify) quando cambia brano e Armonia non è in primo piano.
+  let toastId;
+  P.on(() => {
+    const t = P.current;
+    const id = t ? t.id : null;
+    if (id === toastId) return;
+    const first = toastId === undefined;
+    toastId = id;
+    if (first || !t || S.settings.trackToast === false || !window.armonia || !window.armonia.toast) return;
+    if (document.hasFocus() && !document.hidden) return;
+    window.armonia.toast({ title: t.title || '', artist: t.artist || '', art: t.thumbnail ? A.art(t.thumbnail, 120) : null }).catch(() => {});
+  });
+
   let npId = null;
   function renderPlayer(force = false) {
     const t = P.current;

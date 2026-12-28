@@ -55,6 +55,7 @@ window.A = window.A || {};
     onDownloadProgress: (cb) => on('download-progress', cb),
     deleteFile: (file) => invoke('delete_file', { file }).catch(() => {}),
     importLocal: (paths) => invoke('import_local', { paths }),
+    toast: (toast) => invoke('toast_show', { toast }),
     musicFolderGet: () => invoke('music_folder_get'),
     musicFolderSet: (path) => invoke('music_folder_set', { path }),
     musicScan: (known) => invoke('music_scan', { known }),

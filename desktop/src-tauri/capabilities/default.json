@@ -3,7 +3,8 @@
   "identifier": "default",
   "description": "Permessi della finestra principale",
   "windows": [
-    "main"
+    "main",
+    "toast"
   ],
   "permissions": [
     "core:default",

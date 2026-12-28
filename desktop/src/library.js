@@ -574,6 +574,8 @@
         <div class="form-head"></div>
         <div class="form"><div class="frow"><span class="lbl">Radio automatica</span><button class="switch${S.settings.autoRadio ? ' on' : ''}" data-radio role="switch" aria-checked="${S.settings.autoRadio}" aria-label="Radio automatica"></button></div></div>
         <div class="form-foot">Quando la coda sta per finire aggiunge brani simili.</div>
+        <div class="form"><div class="frow"><span class="lbl">Avviso al cambio brano</span><button class="switch${S.settings.trackToast !== false ? ' on' : ''}" data-ttoast role="switch" aria-checked="${S.settings.trackToast !== false}" aria-label="Avviso al cambio brano"></button></div></div>
+        <div class="form-foot">Quando Armonia è in secondo piano o ridotta a icona, in basso a destra compare per qualche secondo il brano appena partito, con la copertina.</div>
         <div class="form-head">Spazio sul PC</div>
         <div class="form">
           <div class="frow"><span class="lbl">Brani scaricati</span><span class="val">${S.data.downloads.length} · ${fmtBytes(info.downloads || 0)}</span></div>
@@ -615,6 +617,7 @@
       if (fs) fs.onclick = () => A.musicFolder.scan(true);
       const fc = s.el.querySelector('[data-fclear]');
       if (fc) fc.onclick = async () => { if (await A.confirm('Scollegare la cartella musica?', 'I brani spariranno da "File importati", ma i file sul PC restano dove sono.', 'Scollega')) { await A.musicFolder.clear(); render(); } };
+      s.el.querySelector('[data-ttoast]').onclick = () => { S.setting('trackToast', S.settings.trackToast === false); render(); };
       s.el.querySelector('[data-radio]').onclick = () => { S.setting('autoRadio', !S.settings.autoRadio); render(); };
       s.el.querySelector('[data-delall]').onclick = async () => {
         if (await A.confirm('Eliminare tutti i download?', 'I brani resteranno nella libreria e potrai ascoltarli in streaming.', 'Elimina')) { S.removeAllDownloads(); render(); }

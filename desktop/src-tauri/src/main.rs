@@ -7,6 +7,7 @@ mod legacy;
 mod media;
 mod net;
 mod stream;
+mod toast;
 mod updater;
 
 use tauri::{Manager, RunEvent, WebviewUrl, WebviewWindowBuilder};
@@ -62,6 +63,8 @@ fn main() {
             files::music_folder_get,
             files::music_folder_set,
             files::music_scan,
+            toast::toast_show,
+            toast::toast_click,
         ])
         .setup(move |app| {
             let media = if cfg!(windows) { "http://media.localhost" } else { "media://localhost" };
@@ -82,6 +85,15 @@ fn main() {
                 .disable_drag_drop_handler()
                 .build()?;
             files::load_music_dir(app.handle());
+            // Chiudendo la finestra principale si chiude anche l'avviso (altrimenti l'app resterebbe aperta).
+            let h = app.handle().clone();
+            win.on_window_event(move |e| {
+                if let tauri::WindowEvent::Destroyed = e {
+                    if let Some(t) = h.get_webview_window("toast") {
+                        let _ = t.destroy();
+                    }
+                }
+            });
             media::init(&win);
             updater::start(app.handle().clone());
             Ok(())
