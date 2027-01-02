@@ -49,7 +49,8 @@ function loadConfig() {
         }
       } catch { /* si usano i valori di riserva */ } finally {
         // Il servizio audio locale usa gli stessi User-Agent per scaricare i brani.
-        invoke('set_user_agents', { map: Object.fromEntries(userAgentByClient) }).catch(() => {});
+        // Si aspetta: se il primo brano parte prima, l'audio viene chiesto con il User-Agent sbagliato e YouTube lo rifiuta.
+        await invoke('set_user_agents', { map: Object.fromEntries(userAgentByClient) }).catch(() => {});
       }
     })();
   }
@@ -169,22 +170,26 @@ const kbps = (f) => Math.round(((f.averageBitrate || f.bitrate || 0) / 1000));
  * quality: 'high' = Opus (il migliore di YouTube, Chromium lo riproduce direttamente),
  *          'normal' = AAC 128, 'low' = il più leggero.
  */
-function stream(videoId, quality = 'high') {
+function stream(videoId, quality = 'high', retry = false) {
   const key = videoId + '-' + quality;
   const c = streamCache.get(key);
-  if (c && Date.now() - c.date < 3600e3) return Promise.resolve(c.info);
-  if (!inflight.has(key)) inflight.set(key, resolveStream(videoId, key, quality).finally(() => inflight.delete(key)));
+  // retry: il link precedente non si è caricato; se ne chiede uno nuovo, provando prima gli altri client.
+  const avoid = retry && c ? c.info.client : null;
+  if (retry) streamCache.delete(key);
+  else if (c && Date.now() - c.date < 3600e3) return Promise.resolve(c.info);
+  if (!inflight.has(key)) inflight.set(key, resolveStream(videoId, key, quality, avoid).finally(() => inflight.delete(key)));
   return inflight.get(key);
 }
 
-async function resolveStream(videoId, key, quality) {
+async function resolveStream(videoId, key, quality, avoid = null) {
   const bad = unplayable.get(videoId);
   if (bad && Date.now() - bad.date < 15 * 60e3) throw new Error('Brano non riproducibile: ' + bad.reason);
   await loadConfig();
 
   const reasons = [];
   let offline = true; // se tutti i tentativi falliscono per la rete, il brano non va segnato come bloccato
-  for (const cl of playerClients) {
+  const clients = avoid ? [...playerClients.filter((c) => c.name !== avoid), ...playerClients.filter((c) => c.name === avoid)] : playerClients;
+  for (const cl of clients) {
     const client = { clientName: cl.name, clientVersion: cl.version, hl: 'it', gl: 'IT', ...cl.extra };
     if (visitorData) client.visitorData = visitorData;
     let json;

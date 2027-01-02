@@ -224,8 +224,8 @@
     P.pendingSeek = 0;
     S.addRecent(t);
     emit();
-    try {
-      const src = await sourceFor(t);
+    const start = async (retry) => {
+      const src = await sourceFor(t, retry);
       if (token !== loadToken) return;
       P.label = src.label;
       audio.src = src.url;
@@ -233,6 +233,15 @@
       if (!seekTo && isPodcast(t)) seekTo = A.positions.get(t.id);
       if (seekTo > 0) audio.currentTime = seekTo;
       await audio.play();
+    };
+    try {
+      try {
+        await start(false);
+      } catch (e) {
+        // Link scaduto o rifiutato da YouTube: se ne chiede subito uno nuovo, una volta sola.
+        if (token !== loadToken || !(e && e.name === 'NotSupportedError') || !canRadio(t) || S.downloadOf(t.id)) throw e;
+        await start(true);
+      }
       P.failures = 0;
     } catch (e) {
       if (token !== loadToken) return;
@@ -250,7 +259,7 @@
   P.isLocal = isLocal;
 
   /** Da dove prendere l'audio: file importato, brano scaricato, episodio o YouTube Music. */
-  async function sourceFor(t) {
+  async function sourceFor(t, retry = false) {
     const fileUrl = (f) => (A.fileUrl ? A.fileUrl(f) : f);
     if (isLocal(t)) {
       const l = S.localOf(t.id) || t;
@@ -260,7 +269,7 @@
     const d = S.downloadOf(t.id);
     if (d && d.file) return { url: fileUrl(d.file), label: (d.label ? d.label + ' · ' : '') + 'scaricato' };
     if (isPodcast(t)) return { url: t.mediaURL, label: 'Podcast' };
-    const info = await A.api('stream', t.id, S.settings.quality);
+    const info = await A.api('stream', t.id, S.settings.quality, retry);
     return { url: A.mediaUrl ? A.mediaUrl(info.url) : info.url, label: info.label };
   }
 
